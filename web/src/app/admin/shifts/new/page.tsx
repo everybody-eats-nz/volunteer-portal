@@ -23,7 +23,8 @@ import {
   nowInNZT,
   toUTC,
 } from "@/lib/timezone";
-import { getActiveLocationNames, normalizeLocationName } from "@/lib/locations";
+import { getActiveVenues, normalizeLocationName } from "@/lib/locations";
+import { addPopupVenueAction } from "@/lib/actions/popup-venue";
 import {
   createShiftRecord,
   parseAutoApprovalEnabled,
@@ -56,7 +57,8 @@ export default async function NewShiftPage({
   if (!session?.user) redirect("/login?callbackUrl=/admin/shifts/new");
   if (role !== "ADMIN") redirect("/shifts");
 
-  const sortedLocations = await getActiveLocationNames();
+  const venues = await getActiveVenues();
+  const sortedLocations = venues.map((venue) => venue.name);
 
   async function createShift(formData: FormData) {
     "use server";
@@ -745,8 +747,9 @@ export default async function NewShiftPage({
             <SingleShiftPlanner
               shiftTypes={shiftTypes}
               templates={templateOptions}
-              locations={sortedLocations}
+              venues={venues}
               action={createShift}
+              addPopupVenueAction={addPopupVenueAction}
               createShiftTypeAction={createShiftType}
             />
           </TabsContent>

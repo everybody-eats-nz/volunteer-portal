@@ -7,6 +7,7 @@ import {
   CalendarIcon,
   CheckIcon,
   Loader2,
+  MapPinIcon,
   PlusIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -32,7 +33,10 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -40,6 +44,11 @@ import { cn } from "@/lib/utils";
 import { PlannerSection } from "./planner-section";
 import { RunSheet, RunSheetLine } from "./run-sheet";
 import { AutoApprovalToggle } from "./auto-approval-toggle";
+import {
+  PopupVenueDialog,
+  type AddPopupVenueAction,
+} from "./popup-venue-dialog";
+import type { VenueOption } from "@/lib/popup-venue-shared";
 import {
   ShiftTypeOption,
   TemplateOption,
@@ -49,10 +58,15 @@ import {
 interface SingleShiftPlannerProps {
   shiftTypes: ShiftTypeOption[];
   templates: TemplateOption[];
-  locations: readonly string[];
+  venues: readonly VenueOption[];
   action: (formData: FormData) => Promise<void>;
   createShiftTypeAction: (formData: FormData) => Promise<void>;
+  addPopupVenueAction: AddPopupVenueAction;
 }
+
+// Select value for the "New pop-up venue" item: opens the dialog rather than
+// becoming the shift's location.
+const NEW_POPUP_VENUE = "__new-popup-venue__";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -79,10 +93,13 @@ function SubmitButton() {
 export function SingleShiftPlanner({
   shiftTypes,
   templates,
-  locations,
+  venues: initialVenues,
   action,
   createShiftTypeAction,
+  addPopupVenueAction,
 }: SingleShiftPlannerProps) {
+  const [venues, setVenues] = React.useState(initialVenues);
+  const [popupDialogOpen, setPopupDialogOpen] = React.useState(false);
   const [shiftTypeId, setShiftTypeId] = React.useState("");
   const [location, setLocation] = React.useState("");
   const [date, setDate] = React.useState<Date | undefined>();
@@ -119,6 +136,29 @@ export function SingleShiftPlanner({
       t.startTime === startTime &&
       t.endTime === endTime
   );
+
+  const restaurants = venues.filter((venue) => !venue.isPopup);
+  const popupVenues = venues.filter((venue) => venue.isPopup);
+  const selectedVenue = venues.find((venue) => venue.name === location);
+
+  const handleLocationChange = (value: string) => {
+    // Inside a form, Radix mirrors the Select into a hidden native <select>.
+    // Selecting a venue that was only just added changes the value before its
+    // native option exists, so that <select> reports "" and would clear the
+    // choice straight away. "" is never a real choice, so ignore it.
+    if (!value) return;
+    if (value === NEW_POPUP_VENUE) setPopupDialogOpen(true);
+    else setLocation(value);
+  };
+
+  const handlePopupVenueReady = (venue: VenueOption) => {
+    setVenues((current) =>
+      current.some((v) => v.name === venue.name)
+        ? current
+        : [...current, venue].sort((a, b) => a.name.localeCompare(b.name))
+    );
+    setLocation(venue.name);
+  };
 
   const shiftTypeName = shiftTypes.find((t) => t.id === shiftTypeId)?.name;
   const capacityNumber = Number.parseInt(capacity, 10);
@@ -208,7 +248,7 @@ export function SingleShiftPlanner({
         <PlannerSection
           step="Step 1"
           title="Role and location"
-          description="What volunteers will do, and at which restaurant."
+          description="What volunteers will do, and where."
           headerAside={
             <Dialog>
               <DialogTrigger asChild>
@@ -296,23 +336,69 @@ export function SingleShiftPlanner({
                 Location *
               </Label>
               <input type="hidden" name="location" value={location} />
-              <Select value={location} onValueChange={setLocation}>
+              <Select value={location} onValueChange={handleLocationChange}>
                 <SelectTrigger
                   className="h-11 w-full rounded-xl"
                   data-testid="shift-location-select"
                 >
-                  <SelectValue placeholder="Choose a restaurant..." />
+                  <SelectValue placeholder="Choose a venue..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {locations.map((loc) => (
-                    <SelectItem key={loc} value={loc}>
-                      {loc}
-                    </SelectItem>
-                  ))}
+                  {popupVenues.length > 0 ? (
+                    <>
+                      <SelectGroup>
+                        <SelectLabel>Restaurants</SelectLabel>
+                        {restaurants.map((venue) => (
+                          <SelectItem key={venue.name} value={venue.name}>
+                            {venue.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                      <SelectSeparator />
+                      <SelectGroup>
+                        <SelectLabel>Pop-up venues</SelectLabel>
+                        {popupVenues.map((venue) => (
+                          <SelectItem key={venue.name} value={venue.name}>
+                            {venue.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </>
+                  ) : (
+                    restaurants.map((venue) => (
+                      <SelectItem key={venue.name} value={venue.name}>
+                        {venue.name}
+                      </SelectItem>
+                    ))
+                  )}
+                  <SelectSeparator />
+                  <SelectItem
+                    value={NEW_POPUP_VENUE}
+                    className="font-medium text-forest-600 focus:text-forest-700 dark:text-forest-200 dark:focus:text-forest-100"
+                    data-testid="shift-location-new-popup"
+                  >
+                    <PlusIcon className="text-current" />
+                    New pop-up venue...
+                  </SelectItem>
                 </SelectContent>
               </Select>
+              {selectedVenue && (
+                <p
+                  className="flex items-start gap-1.5 text-sm text-muted-foreground"
+                  data-testid="shift-location-address"
+                >
+                  <MapPinIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{selectedVenue.address}</span>
+                </p>
+              )}
             </div>
           </div>
+          <PopupVenueDialog
+            open={popupDialogOpen}
+            onOpenChange={setPopupDialogOpen}
+            action={addPopupVenueAction}
+            onVenueReady={handlePopupVenueReady}
+          />
         </PlannerSection>
 
         <PlannerSection
