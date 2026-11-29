@@ -291,9 +291,10 @@ test.describe("Admin Location Disable/Enable", () => {
     // Disable the location via API
     await page.request.delete(`/api/admin/locations/${location.id}`);
 
-    // Navigate to shift edit page
-    await page.goto(`/admin/shifts/${shift.id}/edit`);
-    await page.waitForLoadState("load");
+    // Navigate to shift edit page. Settled, not just loaded: until React
+    // clears its hidden streaming staging container the select exists twice
+    // (see helpers/streaming.ts).
+    await gotoSettled(page, `/admin/shifts/${shift.id}/edit`);
 
     // Check that location dropdown includes the disabled location
     const locationSelect = page.getByTestId("edit-shift-location-select");
@@ -321,8 +322,7 @@ test.describe("Admin Location Disable/Enable", () => {
     await page.request.delete(`/api/admin/locations/${location.id}`);
 
     // Navigate to shift creation page
-    await page.goto("/admin/shifts/new");
-    await page.waitForLoadState("load");
+    await gotoSettled(page, "/admin/shifts/new");
 
     // Wait for form to be visible
     await page.waitForSelector('form', { timeout: 10000 });
