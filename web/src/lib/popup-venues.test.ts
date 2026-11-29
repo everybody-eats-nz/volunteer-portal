@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    location: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+    location: { findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
   },
 }));
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
@@ -17,7 +17,7 @@ import { addPopupVenueAction } from "./actions/popup-venue";
 type MockFn = ReturnType<typeof vi.fn>;
 const findFirst = prisma.location.findFirst as unknown as MockFn;
 const create = prisma.location.create as unknown as MockFn;
-const update = prisma.location.update as unknown as MockFn;
+const updateMany = prisma.location.updateMany as unknown as MockFn;
 
 const hall = {
   id: "loc-hall",
@@ -99,23 +99,73 @@ describe("addPopupVenue", () => {
       venue: { name: hall.name, address: hall.address, isPopup: true },
       reenabled: false,
     });
-    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("re-enables a disabled venue at the same address", async () => {
+  it("re-enables a disabled pop-up at the same address", async () => {
     findFirst.mockResolvedValue({ ...hall, isActive: false });
+    updateMany.mockResolvedValue({ count: 1 });
 
     const result = await addPopupVenue({
       name: hall.name,
       address: hall.address,
     });
 
-    expect(update).toHaveBeenCalledWith({
-      where: { id: hall.id },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: hall.id, isActive: false },
       data: { isActive: true },
     });
     expect(result).toMatchObject({ status: "existing", reenabled: true });
+  });
+
+  it("doesn't claim the re-enable when another admin got there first", async () => {
+    findFirst.mockResolvedValue({ ...hall, isActive: false });
+    updateMany.mockResolvedValue({ count: 0 });
+
+    const result = await addPopupVenue({
+      name: hall.name,
+      address: hall.address,
+    });
+
+    expect(result).toMatchObject({ status: "existing", reenabled: false });
+  });
+
+  it("leaves a disabled restaurant disabled", async () => {
+    findFirst.mockResolvedValue({
+      ...hall,
+      name: "Glen Innes",
+      isActive: false,
+      isPopup: false,
+    });
+
+    const result = await addPopupVenue({
+      name: "glen innes",
+      address: hall.address,
+    });
+
+    expect(result).toEqual({
+      status: "restaurant_disabled",
+      name: "Glen Innes",
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("selects an active restaurant at the same address", async () => {
+    const restaurant = { ...hall, name: "Onehunga", isPopup: false };
+    findFirst.mockResolvedValue(restaurant);
+
+    const result = await addPopupVenue({
+      name: "Onehunga",
+      address: hall.address,
+    });
+
+    expect(result).toEqual({
+      status: "existing",
+      venue: { name: "Onehunga", address: hall.address, isPopup: false },
+      reenabled: false,
+    });
   });
 
   it("never changes the address of an existing venue: a different address is a name clash", async () => {
@@ -130,7 +180,7 @@ describe("addPopupVenue", () => {
       status: "name_taken",
       existingAddress: hall.address,
     });
-    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
   });
 

@@ -14,6 +14,8 @@ export type AddPopupVenueResult =
   | { status: "existing"; venue: VenueOption; reenabled: boolean }
   /** The name belongs to a venue at a different address. */
   | { status: "name_taken"; existingAddress: string }
+  /** The name and address match a restaurant that was disabled on the Locations page. */
+  | { status: "restaurant_disabled"; name: string }
   | { status: "invalid"; field: "name" | "address"; message: string };
 
 export const MAX_VENUE_NAME_LENGTH = 100;

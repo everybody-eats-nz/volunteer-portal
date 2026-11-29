@@ -53,6 +53,14 @@ export function PopupVenueDialog({
   const nameRef = React.useRef<HTMLInputElement>(null);
   const addressRef = React.useRef<HTMLInputElement>(null);
 
+  // Editing a field clears its message, and any form-level one.
+  const clearError = (field: "name" | "address") =>
+    setErrors((current) => ({
+      ...current,
+      [field]: undefined,
+      form: undefined,
+    }));
+
   const handleOpenChange = (next: boolean) => {
     if (pending) return;
     if (!next) {
@@ -109,6 +117,12 @@ export function PopupVenueDialog({
           });
           nameRef.current?.focus();
           return;
+        case "restaurant_disabled":
+          setErrors({
+            name: `${result.name} is a restaurant that has been disabled. Turn it back on from the Locations page, or give this venue a different name.`,
+          });
+          nameRef.current?.focus();
+          return;
         case "invalid":
           setErrors({ [result.field]: result.message });
           (result.field === "name" ? nameRef : addressRef).current?.focus();
@@ -150,7 +164,7 @@ export function PopupVenueDialog({
               value={name}
               onChange={(event) => {
                 setName(event.target.value);
-                setErrors((current) => ({ ...current, name: undefined, form: undefined }));
+                clearError("name");
               }}
               placeholder="e.g. St Peter's Hall"
               maxLength={MAX_VENUE_NAME_LENGTH}
@@ -183,7 +197,7 @@ export function PopupVenueDialog({
               value={address}
               onChange={(event) => {
                 setAddress(event.target.value);
-                setErrors((current) => ({ ...current, address: undefined, form: undefined }));
+                clearError("address");
               }}
               placeholder="Street, suburb, city"
               maxLength={MAX_VENUE_ADDRESS_LENGTH}

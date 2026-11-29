@@ -93,12 +93,14 @@ function SubmitButton() {
 export function SingleShiftPlanner({
   shiftTypes,
   templates,
-  venues: initialVenues,
+  venues: serverVenues,
   action,
   createShiftTypeAction,
   addPopupVenueAction,
 }: SingleShiftPlannerProps) {
-  const [venues, setVenues] = React.useState(initialVenues);
+  // Venues added from this page since it loaded. Merged over the server's
+  // list rather than copied from it, so a revalidated list still shows.
+  const [addedVenues, setAddedVenues] = React.useState<VenueOption[]>([]);
   const [popupDialogOpen, setPopupDialogOpen] = React.useState(false);
   const [shiftTypeId, setShiftTypeId] = React.useState("");
   const [location, setLocation] = React.useState("");
@@ -137,6 +139,13 @@ export function SingleShiftPlanner({
       t.endTime === endTime
   );
 
+  const venues = React.useMemo(() => {
+    const known = new Set(serverVenues.map((venue) => venue.name));
+    return [
+      ...serverVenues,
+      ...addedVenues.filter((venue) => !known.has(venue.name)),
+    ].sort((a, b) => a.name.localeCompare(b.name));
+  }, [serverVenues, addedVenues]);
   const restaurants = venues.filter((venue) => !venue.isPopup);
   const popupVenues = venues.filter((venue) => venue.isPopup);
   const selectedVenue = venues.find((venue) => venue.name === location);
@@ -152,10 +161,8 @@ export function SingleShiftPlanner({
   };
 
   const handlePopupVenueReady = (venue: VenueOption) => {
-    setVenues((current) =>
-      current.some((v) => v.name === venue.name)
-        ? current
-        : [...current, venue].sort((a, b) => a.name.localeCompare(b.name))
+    setAddedVenues((current) =>
+      current.some((v) => v.name === venue.name) ? current : [...current, venue]
     );
     setLocation(venue.name);
   };

@@ -63,6 +63,9 @@ test.describe("Pop-up venue from shift creation", () => {
     await expect(page.locator('input[name="location"]')).toHaveValue(
       venueName
     );
+    // The dialog sits inside the shift form: saving the venue must not submit
+    // that form too (it would redirect with a validation error).
+    await expect(page).toHaveURL(/\/admin\/shifts\/new\?tab=single$/);
 
     // It is listed under pop-up venues from now on
     await page.getByTestId("shift-location-select").click();

@@ -18,9 +18,15 @@ function comparableAddress(address: string): string {
  * Location row, so each venue must keep its own row: renaming or re-addressing
  * a shared "pop-up" row would rewrite every past shift that used it. This
  * never edits an existing row's name or address. A venue that already exists
- * at the same address is reused (re-enabled if it was disabled); a name that
- * is taken by a venue elsewhere is refused so the admin can pick a distinct
- * name.
+ * at the same address is reused (a disabled pop-up is re-enabled; a disabled
+ * restaurant is left for the Locations page); a name that is taken by a venue
+ * elsewhere is refused so the admin can pick a distinct name.
+ *
+ * Names are matched case-insensitively here, but the unique index on
+ * Location.name is case-sensitive, so two admins adding "St Peters" and
+ * "st peters" in the same instant could both succeed. That needs a race no
+ * one will hit and only leaves a merge-able duplicate (see the Locations merge
+ * tool), so it isn't worth a functional index.
  */
 export async function addPopupVenue(
   input: { name: string; address: string },
@@ -75,12 +81,18 @@ export async function addPopupVenue(
     if (comparableAddress(existing.address) !== comparableAddress(address)) {
       return { status: "name_taken", existingAddress: existing.address };
     }
-    if (!existing.isActive) {
-      await prisma.location.update({
-        where: { id: existing.id },
-        data: { isActive: true },
-      });
+    // A restaurant that was disabled on the Locations page stays disabled:
+    // bringing one back is a decision for that page, not a side effect here.
+    if (!existing.isActive && !existing.isPopup) {
+      return { status: "restaurant_disabled", name: existing.name };
     }
+    // Conditional, so two admins re-enabling at once agree on who did it.
+    const { count } = existing.isActive
+      ? { count: 0 }
+      : await prisma.location.updateMany({
+          where: { id: existing.id, isActive: false },
+          data: { isActive: true },
+        });
     return {
       status: "existing",
       venue: {
@@ -88,7 +100,7 @@ export async function addPopupVenue(
         address: existing.address,
         isPopup: existing.isPopup,
       },
-      reenabled: !existing.isActive,
+      reenabled: count > 0,
     };
   }
 
