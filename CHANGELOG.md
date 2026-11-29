@@ -1,3 +1,9 @@
+## [0.210.0] - 2026-11-29
+
+### Changes
+- feat(shifts): add pop-up venues inline from shift creation ([#1451](https://github.com/everybody-eats-nz/volunteer-portal/pull/1451)) by @malinmalliyawadu
+
+
 ## [0.209.3] - 2026-11-29
 
 ### Changes
