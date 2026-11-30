@@ -80,13 +80,20 @@ export async function POST(
     );
   }
 
-  await archiveUser({
+  const archived = await archiveUser({
     userId,
     reason: parsed.data.reason ?? ArchiveReason.MANUAL,
     triggerSource: ArchiveTriggerSource.MANUAL,
     actorId: session.user.id,
     note: parsed.data.note,
   });
+  // The checks above passed, so this is a race with another archive.
+  if (!archived) {
+    return NextResponse.json(
+      { error: "User is already archived" },
+      { status: 409 }
+    );
+  }
 
   return NextResponse.json({ ok: true });
 }

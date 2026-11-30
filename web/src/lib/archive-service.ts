@@ -276,39 +276,21 @@ export async function getInactiveArchiveCandidates(
 // Actions (state-changing)
 // --------------------------------------------------------------------------
 
+/**
+ * Archive one volunteer. Returns false, and changes nothing, when the user
+ * isn't an active volunteer (unknown id, an admin, or already archived), so
+ * callers decide whether that's an error rather than archiving an admin.
+ */
 export async function archiveUser(params: {
   userId: string;
   reason: ArchiveReason;
   triggerSource: ArchiveTriggerSource;
   actorId?: string | null;
   note?: string;
-}): Promise<void> {
-  const { userId, reason, triggerSource, actorId, note } = params;
-
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: userId },
-      data: {
-        archivedAt: new Date(),
-        archiveReason: reason,
-        archivedBy: actorId ?? null,
-        // Clear extension state now that the user is archived
-        archiveExtensionToken: null,
-        archiveExtensionTokenExpiresAt: null,
-      },
-    });
-
-    await tx.archiveLog.create({
-      data: {
-        userId,
-        eventType: ArchiveEventType.ARCHIVED,
-        reason,
-        triggerSource,
-        actorId: actorId ?? null,
-        note: note ?? null,
-      },
-    });
-  });
+}): Promise<boolean> {
+  const { userId, ...rest } = params;
+  const archived = await archiveUsers({ userIds: [userId], ...rest });
+  return archived.length === 1;
 }
 
 /**
@@ -686,6 +668,10 @@ export async function runCategoryAction(params: {
     return result;
   }
 
+  // Safe to retry: each sender stamps archiveWarningSentAt /
+  // firstShiftNudgeSentAt before emailing, and filterCategoryCandidates drops
+  // anyone already warned or nudged, so a re-run after a timeout only reaches
+  // the volunteers the first run didn't get to.
   const send = action.kind === "warn" ? sendInactiveWarning : sendFirstShiftNudge;
   const queue = [...eligible];
   const worker = async () => {
@@ -744,13 +730,13 @@ export async function runArchivePasses(
   });
   for (const u of neverMigrated) {
     try {
-      await archiveUser({
+      const archived = await archiveUser({
         userId: u.id,
         reason: ArchiveReason.NEVER_MIGRATED,
         triggerSource,
         actorId,
       });
-      report.neverMigratedArchived++;
+      if (archived) report.neverMigratedArchived++;
     } catch (e) {
       report.errors.push({
         userId: u.id,
@@ -785,13 +771,13 @@ export async function runArchivePasses(
   });
   for (const u of neverActivatedArchive) {
     try {
-      await archiveUser({
+      const archived = await archiveUser({
         userId: u.id,
         reason: ArchiveReason.NEVER_ACTIVATED,
         triggerSource,
         actorId,
       });
-      report.neverActivatedArchived++;
+      if (archived) report.neverActivatedArchived++;
     } catch (e) {
       report.errors.push({
         userId: u.id,
@@ -820,13 +806,13 @@ export async function runArchivePasses(
   const archives = await getInactiveArchiveCandidates(now);
   for (const u of archives) {
     try {
-      await archiveUser({
+      const archived = await archiveUser({
         userId: u.id,
         reason: ArchiveReason.INACTIVE_12_MONTHS,
         triggerSource,
         actorId,
       });
-      report.inactiveArchived++;
+      if (archived) report.inactiveArchived++;
     } catch (e) {
       report.errors.push({
         userId: u.id,

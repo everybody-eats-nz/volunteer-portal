@@ -9,6 +9,7 @@ import {
   getInactiveWarningCandidates,
   getInactiveArchiveCandidates,
   consumeExtensionToken,
+  archiveUser,
   archiveUsers,
   getArchiveImpact,
   filterCategoryCandidates,
@@ -425,6 +426,27 @@ describe("archive-service", () => {
         triggerSource: "MANUAL",
       });
       expect(archived).toEqual([]);
+      expect(tx.archiveLog.createMany).not.toHaveBeenCalled();
+    });
+
+    it("archiveUser goes through the same guarded write", async () => {
+      tx.user.updateManyAndReturn.mockResolvedValueOnce([]);
+      const archived = await archiveUser({
+        userId: "an-admin",
+        reason: "MANUAL",
+        triggerSource: "MANUAL",
+      });
+      // An admin (or already-archived user) is left alone, not archived.
+      expect(archived).toBe(false);
+      expect(tx.user.updateManyAndReturn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: { in: ["an-admin"] },
+            role: "VOLUNTEER",
+            archivedAt: null,
+          },
+        })
+      );
       expect(tx.archiveLog.createMany).not.toHaveBeenCalled();
     });
 

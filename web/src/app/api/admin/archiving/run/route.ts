@@ -73,12 +73,18 @@ export async function POST(req: Request) {
   }
 
   if (parsed.data.action === "archive") {
-    await archiveUser({
+    const archived = await archiveUser({
       userId: parsed.data.userId,
       reason: parsed.data.reason,
       triggerSource: ArchiveTriggerSource.MANUAL,
       actorId,
     });
+    if (!archived) {
+      return NextResponse.json(
+        { error: "This volunteer is already archived or isn't a volunteer" },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ ok: true });
   }
 
