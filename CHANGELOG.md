@@ -1,3 +1,9 @@
+## [0.211.0] - 2026-11-30
+
+### Changes
+- feat(admin): bulk select, bulk actions and First/Last paging for archiving ([#1453](https://github.com/everybody-eats-nz/volunteer-portal/pull/1453)) by @malinmalliyawadu
+
+
 ## [0.210.1] - 2026-11-29
 
 ### Changes
