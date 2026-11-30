@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
-import { archiveUser } from "@/lib/archive-service";
+import { archiveUser, getArchiveImpact } from "@/lib/archive-service";
 import { ArchiveReason, ArchiveTriggerSource } from "@/generated/client";
 
 const bodySchema = z.object({
@@ -32,34 +32,11 @@ export async function GET(
   }
 
   const { id: userId } = await params;
-  const now = new Date();
+  const impact = (await getArchiveImpact([userId])).get(userId);
 
-  const [upcomingConfirmed, upcomingPending, activeRegulars] =
-    await Promise.all([
-      prisma.signup.count({
-        where: {
-          userId,
-          status: "CONFIRMED",
-          shift: { start: { gte: now } },
-        },
-      }),
-      prisma.signup.count({
-        where: {
-          userId,
-          status: { in: ["PENDING", "REGULAR_PENDING", "WAITLISTED"] },
-          shift: { start: { gte: now } },
-        },
-      }),
-      prisma.regularVolunteer.count({
-        where: { userId, isActive: true, isPausedByUser: false },
-      }),
-    ]);
-
-  return NextResponse.json({
-    upcomingConfirmed,
-    upcomingPending,
-    activeRegulars,
-  });
+  return NextResponse.json(
+    impact ?? { upcomingConfirmed: 0, upcomingPending: 0, activeRegulars: 0 }
+  );
 }
 
 export async function POST(

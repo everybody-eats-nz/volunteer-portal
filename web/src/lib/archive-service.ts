@@ -198,6 +198,14 @@ export type CandidateUser = {
   archiveWarningSentAt: Date | null;
 };
 
+/** Longest-inactive first, so the admin list starts with the oldest profiles. */
+function byLongestInactive(a: CandidateUser, b: CandidateUser): number {
+  return (
+    (a.effectiveLastActivityAt?.getTime() ?? 0) -
+    (b.effectiveLastActivityAt?.getTime() ?? 0)
+  );
+}
+
 /**
  * Candidates for the 11mo warning email.
  */
@@ -227,7 +235,8 @@ export async function getInactiveWarningCandidates(
         return false;
       }
       return true;
-    });
+    })
+    .sort(byLongestInactive);
 }
 
 /**
@@ -259,7 +268,8 @@ export async function getInactiveArchiveCandidates(
       if (!u.archiveWarningSentAt) return false;
       if (u.archiveWarningSentAt > minWarningAge) return false;
       return true;
-    });
+    })
+    .sort(byLongestInactive);
 }
 
 // --------------------------------------------------------------------------
@@ -299,6 +309,109 @@ export async function archiveUser(params: {
       },
     });
   });
+}
+
+/**
+ * Archive several volunteers in one transaction. Only active volunteers are
+ * archived; admins, already-archived and unknown ids are skipped, so a stale
+ * selection (someone archived a row in another tab) never fails the batch.
+ * Returns the ids that were actually archived.
+ */
+export async function archiveUsers(params: {
+  userIds: string[];
+  reason: ArchiveReason;
+  triggerSource: ArchiveTriggerSource;
+  actorId?: string | null;
+  note?: string;
+}): Promise<string[]> {
+  const { userIds, reason, triggerSource, actorId, note } = params;
+  if (userIds.length === 0) return [];
+
+  return prisma.$transaction(async (tx) => {
+    // The archivedAt: null guard makes the update the source of truth for
+    // which rows changed, so the log never records a user twice.
+    const archived = await tx.user.updateManyAndReturn({
+      where: { id: { in: userIds }, role: "VOLUNTEER", archivedAt: null },
+      data: {
+        archivedAt: new Date(),
+        archiveReason: reason,
+        archivedBy: actorId ?? null,
+        archiveExtensionToken: null,
+        archiveExtensionTokenExpiresAt: null,
+      },
+      select: { id: true },
+    });
+
+    if (archived.length > 0) {
+      await tx.archiveLog.createMany({
+        data: archived.map(({ id }) => ({
+          userId: id,
+          eventType: ArchiveEventType.ARCHIVED,
+          reason,
+          triggerSource,
+          actorId: actorId ?? null,
+          note: note ?? null,
+        })),
+      });
+    }
+
+    return archived.map(({ id }) => id);
+  });
+}
+
+export interface ArchiveImpact {
+  upcomingConfirmed: number;
+  upcomingPending: number;
+  activeRegulars: number;
+}
+
+/**
+ * What each volunteer is still booked on. Archiving blocks sign-in, so admins
+ * see this before they commit. Users with nothing outstanding are omitted.
+ */
+export async function getArchiveImpact(
+  userIds: string[],
+  now: Date = new Date()
+): Promise<Map<string, ArchiveImpact>> {
+  const impact = new Map<string, ArchiveImpact>();
+  if (userIds.length === 0) return impact;
+
+  const upcoming = { start: { gte: now } };
+  const [confirmed, pending, regulars] = await Promise.all([
+    prisma.signup.groupBy({
+      by: ["userId"],
+      where: { userId: { in: userIds }, status: "CONFIRMED", shift: upcoming },
+      _count: { _all: true },
+    }),
+    prisma.signup.groupBy({
+      by: ["userId"],
+      where: {
+        userId: { in: userIds },
+        status: { in: ["PENDING", "REGULAR_PENDING", "WAITLISTED"] },
+        shift: upcoming,
+      },
+      _count: { _all: true },
+    }),
+    prisma.regularVolunteer.groupBy({
+      by: ["userId"],
+      where: { userId: { in: userIds }, isActive: true, isPausedByUser: false },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const entry = (userId: string) => {
+    let value = impact.get(userId);
+    if (!value) {
+      value = { upcomingConfirmed: 0, upcomingPending: 0, activeRegulars: 0 };
+      impact.set(userId, value);
+    }
+    return value;
+  };
+  for (const row of confirmed) entry(row.userId).upcomingConfirmed = row._count._all;
+  for (const row of pending) entry(row.userId).upcomingPending = row._count._all;
+  for (const row of regulars) entry(row.userId).activeRegulars = row._count._all;
+
+  return impact;
 }
 
 export async function unarchiveUser(params: {
@@ -473,6 +586,129 @@ export async function consumeExtensionToken(token: string): Promise<string | nul
 // --------------------------------------------------------------------------
 // Aggregated runner + stats
 // --------------------------------------------------------------------------
+
+/** What each pending-category tab does to the volunteers listed on it. */
+export const CATEGORY_ACTION: Record<
+  ArchiveCategory,
+  | { kind: "archive"; reason: ArchiveReason }
+  | { kind: "warn" }
+  | { kind: "nudge" }
+> = {
+  "never-migrated": { kind: "archive", reason: ArchiveReason.NEVER_MIGRATED },
+  "never-activated-nudge": { kind: "nudge" },
+  "never-activated-archive": {
+    kind: "archive",
+    reason: ArchiveReason.NEVER_ACTIVATED,
+  },
+  "inactive-warning": { kind: "warn" },
+  "inactive-archive": {
+    kind: "archive",
+    reason: ArchiveReason.INACTIVE_12_MONTHS,
+  },
+};
+
+/**
+ * Narrow a selection to the volunteers who still match the category's rule.
+ * The admin picked them from a list that may be minutes old; anyone who has
+ * since confirmed a shift, been warned, or been archived drops out here.
+ */
+export async function filterCategoryCandidates(
+  category: ArchiveCategory,
+  userIds: string[],
+  now: Date = new Date()
+): Promise<string[]> {
+  if (userIds.length === 0) return [];
+  const selected = new Set(userIds);
+
+  if (category === "inactive-warning" || category === "inactive-archive") {
+    const candidates =
+      category === "inactive-warning"
+        ? await getInactiveWarningCandidates(now)
+        : await getInactiveArchiveCandidates(now);
+    return candidates.map((u) => u.id).filter((id) => selected.has(id));
+  }
+
+  const where =
+    category === "never-migrated"
+      ? whereNeverMigrated()
+      : category === "never-activated-nudge"
+        ? whereNeverActivatedNudge(now)
+        : whereNeverActivatedArchive(now);
+  const users = await prisma.user.findMany({
+    where: { ...where, id: { in: userIds } },
+    select: { id: true },
+  });
+  return users.map((u) => u.id);
+}
+
+export type CategoryActionResult = {
+  /** Archived, warned or nudged. */
+  succeeded: string[];
+  /** No longer matched the category, so left alone. */
+  skipped: string[];
+  failed: Array<{ userId: string; message: string }>;
+};
+
+/** Emails go out a few at a time: fast enough for a page, gentle on the provider. */
+const EMAIL_CONCURRENCY = 5;
+
+/**
+ * Apply a pending-category tab's action to a selection of volunteers, as the
+ * archive pass would, but only for those who still qualify.
+ */
+export async function runCategoryAction(params: {
+  category: ArchiveCategory;
+  userIds: string[];
+  triggerSource: ArchiveTriggerSource;
+  actorId?: string | null;
+  now?: Date;
+}): Promise<CategoryActionResult> {
+  const { category, userIds, triggerSource, actorId, now } = params;
+  const eligible = await filterCategoryCandidates(category, userIds, now);
+  const eligibleSet = new Set(eligible);
+  const result: CategoryActionResult = {
+    succeeded: [],
+    skipped: userIds.filter((id) => !eligibleSet.has(id)),
+    failed: [],
+  };
+
+  const action = CATEGORY_ACTION[category];
+  if (action.kind === "archive") {
+    const archived = await archiveUsers({
+      userIds: eligible,
+      reason: action.reason,
+      triggerSource,
+      actorId,
+    });
+    const archivedSet = new Set(archived);
+    result.succeeded = archived;
+    result.skipped.push(...eligible.filter((id) => !archivedSet.has(id)));
+    return result;
+  }
+
+  const send = action.kind === "warn" ? sendInactiveWarning : sendFirstShiftNudge;
+  const queue = [...eligible];
+  const worker = async () => {
+    for (let userId = queue.shift(); userId; userId = queue.shift()) {
+      try {
+        await send({ userId, triggerSource, actorId });
+        result.succeeded.push(userId);
+      } catch (e) {
+        result.failed.push({
+          userId,
+          message: e instanceof Error ? e.message : String(e),
+        });
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(EMAIL_CONCURRENCY, queue.length) }, worker)
+  );
+  // Workers finish out of order; keep the result in the admin's list order.
+  const order = new Map(eligible.map((id, i) => [id, i]));
+  result.succeeded.sort((a, b) => order.get(a)! - order.get(b)!);
+  return result;
+}
 
 export type ArchiveRunReport = {
   neverMigratedArchived: number;

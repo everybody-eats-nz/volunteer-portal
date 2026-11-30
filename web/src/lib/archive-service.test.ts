@@ -9,8 +9,20 @@ import {
   getInactiveWarningCandidates,
   getInactiveArchiveCandidates,
   consumeExtensionToken,
+  archiveUsers,
+  getArchiveImpact,
+  filterCategoryCandidates,
+  runCategoryAction,
 } from "./archive-service";
 import { prisma } from "./prisma";
+
+const emailMocks = vi.hoisted(() => ({
+  sendFirstShiftNudge: vi.fn(),
+  sendArchiveWarning: vi.fn(),
+}));
+vi.mock("./email-service", () => ({
+  getEmailService: () => emailMocks,
+}));
 
 type RawUserRow = {
   id: string;
@@ -345,6 +357,227 @@ describe("archive-service", () => {
       });
       expect(await consumeExtensionToken("valid")).toBe("u1");
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("archiveUsers", () => {
+    let tx: {
+      user: { updateManyAndReturn: ReturnType<typeof vi.fn> };
+      archiveLog: { createMany: ReturnType<typeof vi.fn> };
+    };
+
+    beforeEach(() => {
+      tx = {
+        user: { updateManyAndReturn: vi.fn() },
+        archiveLog: { createMany: vi.fn() },
+      };
+      prisma.$transaction = vi.fn((fn: (t: typeof tx) => unknown) =>
+        fn(tx)
+      ) as unknown as typeof prisma.$transaction;
+    });
+
+    it("archives only active volunteers and logs exactly those", async () => {
+      tx.user.updateManyAndReturn.mockResolvedValueOnce([
+        { id: "u1" },
+        { id: "u3" },
+      ]);
+
+      const archived = await archiveUsers({
+        userIds: ["u1", "u2", "u3"],
+        reason: "MANUAL",
+        triggerSource: "MANUAL",
+        actorId: "admin-1",
+        note: "Oldest profiles",
+      });
+
+      expect(archived).toEqual(["u1", "u3"]);
+      expect(tx.user.updateManyAndReturn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: { in: ["u1", "u2", "u3"] },
+            role: "VOLUNTEER",
+            archivedAt: null,
+          },
+          data: expect.objectContaining({
+            archiveReason: "MANUAL",
+            archivedBy: "admin-1",
+            archiveExtensionToken: null,
+          }),
+        })
+      );
+      expect(tx.archiveLog.createMany).toHaveBeenCalledWith({
+        data: ["u1", "u3"].map((userId) => ({
+          userId,
+          eventType: "ARCHIVED",
+          reason: "MANUAL",
+          triggerSource: "MANUAL",
+          actorId: "admin-1",
+          note: "Oldest profiles",
+        })),
+      });
+    });
+
+    it("writes no log when nothing was archivable", async () => {
+      tx.user.updateManyAndReturn.mockResolvedValueOnce([]);
+      const archived = await archiveUsers({
+        userIds: ["admin"],
+        reason: "MANUAL",
+        triggerSource: "MANUAL",
+      });
+      expect(archived).toEqual([]);
+      expect(tx.archiveLog.createMany).not.toHaveBeenCalled();
+    });
+
+    it("skips the database entirely for an empty selection", async () => {
+      expect(
+        await archiveUsers({
+          userIds: [],
+          reason: "MANUAL",
+          triggerSource: "MANUAL",
+        })
+      ).toEqual([]);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getArchiveImpact", () => {
+    it("merges per-user counts and omits users with nothing booked", async () => {
+      const signupGroupBy = vi
+        .fn()
+        .mockResolvedValueOnce([{ userId: "u1", _count: { _all: 2 } }])
+        .mockResolvedValueOnce([
+          { userId: "u1", _count: { _all: 1 } },
+          { userId: "u2", _count: { _all: 3 } },
+        ]);
+      // @ts-expect-error - test mocks the Prisma singleton
+      prisma.signup = { groupBy: signupGroupBy };
+      // @ts-expect-error - test mocks the Prisma singleton
+      prisma.regularVolunteer = {
+        groupBy: vi
+          .fn()
+          .mockResolvedValueOnce([{ userId: "u2", _count: { _all: 1 } }]),
+      };
+
+      const impact = await getArchiveImpact(["u1", "u2", "u3"]);
+
+      expect(Object.fromEntries(impact)).toEqual({
+        u1: { upcomingConfirmed: 2, upcomingPending: 1, activeRegulars: 0 },
+        u2: { upcomingConfirmed: 0, upcomingPending: 3, activeRegulars: 1 },
+      });
+      expect(signupGroupBy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("filterCategoryCandidates", () => {
+    it("re-applies the category rule to the selected ids only", async () => {
+      const findMany = vi.fn().mockResolvedValueOnce([{ id: "u2" }]);
+      // @ts-expect-error - test mocks the Prisma singleton
+      prisma.user = { findMany };
+      const now = new Date("2026-06-01T00:00:00Z");
+
+      const ids = await filterCategoryCandidates(
+        "never-activated-archive",
+        ["u1", "u2"],
+        now
+      );
+
+      expect(ids).toEqual(["u2"]);
+      expect(findMany).toHaveBeenCalledWith({
+        where: { ...whereNeverActivatedArchive(now), id: { in: ["u1", "u2"] } },
+        select: { id: true },
+      });
+    });
+
+    it("intersects with the inactive candidates, keeping their order", async () => {
+      const now = new Date("2026-06-01T00:00:00Z");
+      // Two volunteers past the 11-month mark, neither warned yet.
+      prisma.$queryRaw = vi.fn().mockResolvedValueOnce([
+        row("newer", {
+          isMigrated: false,
+          lastConfirmedShiftAt: subMonths(now, 12),
+        }),
+        row("older", {
+          isMigrated: false,
+          lastConfirmedShiftAt: subMonths(now, 20),
+        }),
+      ]) as unknown as typeof prisma.$queryRaw;
+
+      expect(
+        await filterCategoryCandidates(
+          "inactive-warning",
+          ["newer", "older", "not-a-candidate"],
+          now
+        )
+      ).toEqual(["older", "newer"]);
+    });
+  });
+
+  describe("runCategoryAction", () => {
+    beforeEach(() => {
+      emailMocks.sendFirstShiftNudge.mockReset();
+      emailMocks.sendArchiveWarning.mockReset();
+    });
+
+    it("archives the still-eligible ids with the category's reason", async () => {
+      const tx = {
+        user: {
+          updateManyAndReturn: vi.fn().mockResolvedValueOnce([{ id: "u1" }]),
+        },
+        archiveLog: { createMany: vi.fn() },
+      };
+      prisma.$transaction = vi.fn((fn: (t: typeof tx) => unknown) =>
+        fn(tx)
+      ) as unknown as typeof prisma.$transaction;
+      // @ts-expect-error - test mocks the Prisma singleton
+      prisma.user = { findMany: vi.fn().mockResolvedValueOnce([{ id: "u1" }]) };
+
+      const result = await runCategoryAction({
+        category: "never-migrated",
+        userIds: ["u1", "u2"],
+        triggerSource: "MANUAL",
+        actorId: "admin-1",
+      });
+
+      expect(result).toEqual({ succeeded: ["u1"], skipped: ["u2"], failed: [] });
+      expect(tx.user.updateManyAndReturn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ archiveReason: "NEVER_MIGRATED" }),
+        })
+      );
+    });
+
+    it("sends each nudge, reporting a failed email without stopping the rest", async () => {
+      const ids = ["u1", "u2", "u3"];
+      // @ts-expect-error - test mocks the Prisma singleton
+      prisma.user = {
+        findMany: vi.fn().mockResolvedValueOnce(ids.map((id) => ({ id }))),
+        findUnique: vi.fn(({ where }: { where: { id: string } }) => ({
+          email: `${where.id}@example.com`,
+          firstName: where.id,
+          name: null,
+        })),
+      };
+      prisma.$transaction = vi
+        .fn()
+        .mockResolvedValue(undefined) as unknown as typeof prisma.$transaction;
+      emailMocks.sendFirstShiftNudge.mockImplementation(
+        async ({ to }: { to: string }) => {
+          if (to === "u2@example.com") throw new Error("Mailbox unavailable");
+        }
+      );
+
+      const result = await runCategoryAction({
+        category: "never-activated-nudge",
+        userIds: ids,
+        triggerSource: "MANUAL",
+      });
+
+      expect(result).toEqual({
+        succeeded: ["u1", "u3"],
+        skipped: [],
+        failed: [{ userId: "u2", message: "Mailbox unavailable" }],
+      });
+      expect(emailMocks.sendFirstShiftNudge).toHaveBeenCalledTimes(3);
     });
   });
 });
