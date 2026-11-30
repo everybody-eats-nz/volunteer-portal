@@ -6,6 +6,7 @@ import {
   getCoreRowModel,
   useReactTable,
   SortingState,
+  RowSelectionState,
 } from "@tanstack/react-table";
 import { useState, useEffect } from "react";
 import {
@@ -37,6 +38,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -56,8 +58,16 @@ import { DeleteUserDialog } from "@/components/delete-user-dialog";
 import { MergeUserDialog } from "@/components/merge-user-dialog";
 import { ArchiveUserDialog } from "@/components/archive-user-dialog";
 import { ReactivateUserDialog } from "@/components/reactivate-user-dialog";
+import { BulkArchiveUsersDialog } from "@/components/bulk-archive-users-dialog";
+import {
+  TablePageNav,
+  describePageRange,
+} from "@/components/admin/table-page-nav";
+import { SelectionActionBar } from "@/components/admin/selection-action-bar";
+import { CheckboxCell } from "@/components/admin/checkbox-cell";
 import { TableSkeleton } from "@/components/loading-skeleton";
 import { volunteerProfileHref } from "@/lib/admin-navigation";
+import { cn } from "@/lib/utils";
 
 export interface User {
   id: string;
@@ -113,7 +123,65 @@ function getDisplayName(user: User): string {
   return user.email;
 }
 
+/** Bulk selection exists to archive, so only active volunteers can be ticked. */
+export function canBulkArchive(user: User): boolean {
+  return user.role === "VOLUNTEER" && !user.archivedAt;
+}
+
 export const columns: ColumnDef<User>[] = [
+  {
+    id: "select",
+    header: ({ table }) => {
+      const selectable = table
+        .getRowModel()
+        .rows.some((row) => row.getCanSelect());
+      return (
+        <CheckboxCell>
+          <Checkbox
+            checked={
+              table.getIsAllRowsSelected()
+                ? true
+                : table.getIsSomeRowsSelected()
+                  ? "indeterminate"
+                  : false
+            }
+            onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
+            disabled={!selectable}
+            aria-label="Select all volunteers on this page"
+            title={
+              selectable
+                ? "Select all volunteers on this page"
+                : "No active volunteers on this page to select"
+            }
+            data-testid="users-select-all"
+          />
+        </CheckboxCell>
+      );
+    },
+    cell: ({ row }) => {
+      const user = row.original;
+      const canSelect = row.getCanSelect();
+      return (
+        <CheckboxCell>
+          <Checkbox
+            checked={row.getIsSelected()}
+            onCheckedChange={(value) => row.toggleSelected(!!value)}
+            disabled={!canSelect}
+            aria-label={`Select ${getDisplayName(user)}`}
+            title={
+              canSelect
+                ? undefined
+                : user.archivedAt
+                  ? "Already archived"
+                  : "Admins can't be archived"
+            }
+            data-testid={`user-select-${user.id}`}
+          />
+        </CheckboxCell>
+      );
+    },
+    enableSorting: false,
+  },
   {
     accessorKey: "user",
     header: ({ column }) => {
@@ -418,6 +486,16 @@ export function UsersDataTable({
   // Track loading state when sorting
   const [isLoading, setIsLoading] = useState(false);
 
+  // Selection belongs to the page being viewed: new rows (another page, a
+  // re-sort, a refresh after archiving) start with nothing ticked.
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [selectionRows, setSelectionRows] = useState(users);
+  if (selectionRows !== users) {
+    setSelectionRows(users);
+    setRowSelection({});
+  }
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
+
   // Sync sorting state when URL params change
   useEffect(() => {
     setSorting([{ id: sortBy, desc: sortOrder === "desc" }]);
@@ -454,13 +532,22 @@ export function UsersDataTable({
       }
     },
     getCoreRowModel: getCoreRowModel(),
+    getRowId: (user) => user.id,
+    enableRowSelection: (row) => canBulkArchive(row.original),
+    onRowSelectionChange: setRowSelection,
     state: {
       sorting,
+      rowSelection,
     },
     manualPagination: true,
     manualSorting: true,
     pageCount: totalPages,
   });
+
+  const selectedUsers = table
+    .getSelectedRowModel()
+    .rows.map((row) => row.original);
+  const selectedCount = selectedUsers.length;
 
   const handlePageChange = (newPage: number) => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -489,7 +576,13 @@ export function UsersDataTable({
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => {
                     return (
-                      <TableHead key={header.id} className="px-4 py-3">
+                      <TableHead
+                        key={header.id}
+                        className={cn(
+                          "px-4 py-3",
+                          header.column.id === "select" && "w-12 pr-0"
+                        )}
+                      >
                         {header.isPlaceholder
                           ? null
                           : flexRender(
@@ -515,7 +608,13 @@ export function UsersDataTable({
                     }
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className="px-4 py-3">
+                      <TableCell
+                        key={cell.id}
+                        className={cn(
+                          "px-4 py-3",
+                          cell.column.id === "select" && "w-12 pr-0"
+                        )}
+                      >
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -544,11 +643,7 @@ export function UsersDataTable({
         <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2">
           <div className="text-sm text-muted-foreground">
             {totalCount > 0 ? (
-              <>
-                Showing {(currentPage - 1) * pageSize + 1} to{" "}
-                {Math.min(currentPage * pageSize, totalCount)} of {totalCount}{" "}
-                user(s)
-              </>
+              describePageRange(currentPage, pageSize, totalCount, "user(s)")
             ) : (
               "No users found"
             )}
@@ -577,30 +672,40 @@ export function UsersDataTable({
             </Select>
           </div>
         </div>
-        <div className="flex items-center space-x-2">
-          <p className="text-sm text-muted-foreground">
-            Page {currentPage} of {totalPages || 1}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handlePageChange(currentPage - 1)}
-            disabled={currentPage <= 1}
-            data-testid="users-prev-page"
-          >
-            Previous
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handlePageChange(currentPage + 1)}
-            disabled={currentPage >= totalPages}
-            data-testid="users-next-page"
-          >
-            Next
-          </Button>
-        </div>
+        <TablePageNav
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          label="Users table pages"
+          testIdPrefix="users"
+        />
       </div>
+
+      <SelectionActionBar
+        selectedCount={selectedCount}
+        onClear={() => setRowSelection({})}
+        testIdPrefix="users"
+      >
+        <Button
+          size="sm"
+          onClick={() => setBulkArchiveOpen(true)}
+          className="bg-amber-600 text-white hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-600"
+          data-testid="users-bulk-archive"
+        >
+          <Archive className="h-4 w-4" aria-hidden="true" />
+          Archive {selectedCount}
+        </Button>
+      </SelectionActionBar>
+
+      <BulkArchiveUsersDialog
+        users={selectedUsers}
+        open={bulkArchiveOpen}
+        onOpenChange={setBulkArchiveOpen}
+        onArchived={() => {
+          setRowSelection({});
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

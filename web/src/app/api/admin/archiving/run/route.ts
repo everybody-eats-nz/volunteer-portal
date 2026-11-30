@@ -7,7 +7,11 @@ import {
   archiveUser,
   sendInactiveWarning,
   sendFirstShiftNudge,
+  runCategoryAction,
+  CATEGORY_ACTION,
+  type ArchiveCategory,
 } from "@/lib/archive-service";
+import { bulkUserIdsSchema } from "@/lib/bulk-user-ids-schema";
 import { ArchiveReason, ArchiveTriggerSource } from "@/generated/client";
 
 const bodySchema = z.discriminatedUnion("action", [
@@ -19,11 +23,20 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("warn"), userId: z.string() }),
   z.object({ action: z.literal("nudge"), userId: z.string() }),
+  // A page of a pending-category tab: the category decides the action.
+  z.object({
+    action: z.literal("bulk"),
+    category: z.enum(
+      Object.keys(CATEGORY_ACTION) as [ArchiveCategory, ...ArchiveCategory[]]
+    ),
+    userIds: bulkUserIdsSchema,
+  }),
 ]);
 
 /**
  * POST /api/admin/archiving/run
- * Runs the full archive pipeline or a single action on a specific user.
+ * Runs the full archive pipeline, a single action on a specific user, or a
+ * pending tab's action on a selection of its volunteers.
  */
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
@@ -49,13 +62,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, report });
   }
 
+  if (parsed.data.action === "bulk") {
+    const result = await runCategoryAction({
+      category: parsed.data.category,
+      userIds: parsed.data.userIds,
+      triggerSource: ArchiveTriggerSource.MANUAL,
+      actorId,
+    });
+    return NextResponse.json({ ok: true, ...result });
+  }
+
   if (parsed.data.action === "archive") {
-    await archiveUser({
+    const archived = await archiveUser({
       userId: parsed.data.userId,
       reason: parsed.data.reason,
       triggerSource: ArchiveTriggerSource.MANUAL,
       actorId,
     });
+    if (!archived) {
+      return NextResponse.json(
+        { error: "This volunteer is already archived or isn't a volunteer" },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ ok: true });
   }
 

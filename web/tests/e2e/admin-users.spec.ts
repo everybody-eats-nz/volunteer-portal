@@ -83,7 +83,9 @@ test.describe("Admin Users Management", () => {
       // Try to access admin users page
       await gotoSettled(page, "/admin");
 
-      // Check final URL - should be redirected to login or access denied
+      // The redirect can land after the first paint (the admin layout streams),
+      // so wait for it rather than reading the URL straight away.
+      await page.waitForURL((url) => !url.pathname.startsWith("/admin"));
       const currentUrl = page.url();
 
       // Should either be redirected to login or not have access to admin users

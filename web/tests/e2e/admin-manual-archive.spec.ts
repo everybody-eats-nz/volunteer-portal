@@ -2,7 +2,11 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./base";
 import { loginAsAdmin } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
-import { createTestUser, deleteTestUsers } from "./helpers/test-helpers";
+import {
+  clickUntilVisible,
+  createTestUser,
+  deleteTestUsers,
+} from "./helpers/test-helpers";
 import { randomUUID } from "crypto";
 
 /**
@@ -56,10 +60,8 @@ test.describe("Admin manual volunteer archiving", () => {
     await expect(page.getByTestId(`archive-user-${userId}`)).toBeVisible();
     await expect(page.getByTestId(`reactivate-user-${userId}`)).toHaveCount(0);
 
-    await page.getByTestId(`archive-user-${userId}`).click();
-
     const dialog = page.getByTestId("archive-user-dialog");
-    await expect(dialog).toBeVisible();
+    await clickUntilVisible(page.getByTestId(`archive-user-${userId}`), dialog);
     await expect(dialog).toContainText(email);
 
     await page
@@ -92,10 +94,8 @@ test.describe("Admin manual volunteer archiving", () => {
     await expect(section).toBeVisible();
     await expect(page.getByTestId("volunteer-archived-banner")).toHaveCount(0);
 
-    await page.getByTestId("volunteer-archive-button").click();
-
     const dialog = page.getByTestId("archive-user-dialog");
-    await expect(dialog).toBeVisible();
+    await clickUntilVisible(page.getByTestId("volunteer-archive-button"), dialog);
     await page.getByTestId("archive-user-confirm-button").click();
     await expect(dialog).toBeHidden({ timeout: 10_000 });
 
@@ -115,13 +115,19 @@ test.describe("Admin manual volunteer archiving", () => {
     const userId = await createVolunteerAndFindId(page, email);
 
     await gotoSettled(page, `/admin/volunteers/${userId}`);
-    await page.getByTestId("volunteer-archive-button").click();
+    await clickUntilVisible(
+      page.getByTestId("volunteer-archive-button"),
+      page.getByTestId("archive-user-dialog")
+    );
     await page.getByTestId("archive-user-confirm-button").click();
     await expect(page.getByTestId("volunteer-archived-banner")).toBeVisible({
       timeout: 10_000,
     });
 
-    await page.getByTestId("volunteer-reactivate-button").click();
+    await clickUntilVisible(
+      page.getByTestId("volunteer-reactivate-button"),
+      page.getByTestId("reactivate-user-confirm-button")
+    );
     await page.getByTestId("reactivate-user-confirm-button").click();
 
     await expect(page.getByTestId("volunteer-archived-banner")).toHaveCount(0, {

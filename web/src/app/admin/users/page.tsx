@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   title: "All Users",
 };
 
+/** The users table's "Items per page" options. */
+const PAGE_SIZES = [10, 20, 50, 100];
+
 interface AdminUsersPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
@@ -66,10 +69,16 @@ export default async function AdminUsersPage({
         : "active";
 
   // Get pagination parameters
-  const page = params.page ? parseInt(params.page as string, 10) : 1;
-  const pageSize = params.pageSize
-    ? parseInt(params.pageSize as string, 10)
-    : 10;
+  // Hand-edited or stale URLs fall back to sane values rather than producing
+  // a negative offset or an unbounded page.
+  const pageParam = Array.isArray(params.page) ? params.page[0] : params.page;
+  const parsedPage = parseInt(pageParam ?? "", 10);
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const pageSizeParam = Array.isArray(params.pageSize)
+    ? params.pageSize[0]
+    : params.pageSize;
+  const parsedPageSize = parseInt(pageSizeParam ?? "", 10);
+  const pageSize = PAGE_SIZES.includes(parsedPageSize) ? parsedPageSize : 10;
   const skip = (page - 1) * pageSize;
 
   // Get sorting parameters
@@ -395,6 +404,20 @@ export default async function AdminUsersPage({
   ] = await headerDataPromise;
 
   const totalPages = Math.ceil(filteredCount / pageSize);
+
+  // Past the end - typically after bulk-archiving the whole last page, which
+  // removes those rows from the default (active) view. Land on the new last
+  // page instead of an empty table.
+  if (page > totalPages && totalPages > 0) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      for (const v of Array.isArray(value) ? value : value ? [value] : []) {
+        query.append(key, v);
+      }
+    }
+    query.set("page", String(totalPages));
+    redirect(`/admin/users?${query.toString()}`);
+  }
 
   return (
     <AdminPageWrapper
