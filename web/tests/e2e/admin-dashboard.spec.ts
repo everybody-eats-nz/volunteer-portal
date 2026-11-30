@@ -186,6 +186,11 @@ test.describe("Admin Dashboard Page", () => {
       );
       await manageShiftsButton.click();
 
+      // waitForURL, not toHaveURL: CI runs against `next dev`, where the
+      // shard's first visit to the target route compiles on demand and the
+      // soft navigation can outlast the 5s expect timeout. waitForURL uses
+      // the navigation/test timeout.
+      await page.waitForURL("/admin/shifts");
       await expect(page).toHaveURL("/admin/shifts");
     });
 
@@ -195,6 +200,11 @@ test.describe("Admin Dashboard Page", () => {
       );
       await manageUsersButton.click();
 
+      // waitForURL, not toHaveURL: CI runs against `next dev`, where the
+      // shard's first visit to the target route compiles on demand and the
+      // soft navigation can outlast the 5s expect timeout. waitForURL uses
+      // the navigation/test timeout.
+      await page.waitForURL("/admin/users");
       await expect(page).toHaveURL("/admin/users");
     });
 
@@ -204,6 +214,11 @@ test.describe("Admin Dashboard Page", () => {
       );
       await viewPublicShiftsButton.click();
 
+      // waitForURL, not toHaveURL: CI runs against `next dev`, where the
+      // shard's first visit to the target route compiles on demand and the
+      // soft navigation can outlast the 5s expect timeout. waitForURL uses
+      // the navigation/test timeout.
+      await page.waitForURL("/shifts");
       await expect(page).toHaveURL("/shifts");
     });
   });
@@ -241,6 +256,11 @@ test.describe("Admin Dashboard Page", () => {
 
       if ((await viewDetailsButton.count()) > 0) {
         await viewDetailsButton.click();
+        // waitForURL, not toHaveURL: CI runs against `next dev`, where the
+        // shard's first visit to the target route compiles on demand and the
+        // soft navigation can outlast the 5s expect timeout. waitForURL uses
+        // the navigation/test timeout.
+        await page.waitForURL(/\/admin\/shifts/);
         await expect(page).toHaveURL(/\/admin\/shifts/);
       }
     });
