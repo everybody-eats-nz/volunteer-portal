@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/client";
 import { prisma } from "@/lib/prisma";
+import { deleteNotificationsForDeletedShifts } from "@/lib/notifications";
 import { renameLocationInStoredList } from "@/lib/parse-availability";
 import { formatInNZT } from "@/lib/timezone";
 import {
@@ -495,6 +496,7 @@ export async function applyLocationMerge(
     const { plan, work } = await computeMerge(tx, from, into);
 
     if (work.shiftIdsToDelete.length > 0) {
+      await deleteNotificationsForDeletedShifts(work.shiftIdsToDelete, tx);
       await tx.shift.deleteMany({
         where: { id: { in: work.shiftIdsToDelete } },
       });

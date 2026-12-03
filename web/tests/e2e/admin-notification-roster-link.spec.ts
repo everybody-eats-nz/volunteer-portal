@@ -120,5 +120,9 @@ test.describe("Admin notification roster links", () => {
     // The redirect can land before React drops its hidden streaming copy.
     await waitForStreamSettled(page);
     await expect(page.getByTestId("shift-missing-message")).toBeVisible();
+    // The notice says the roster is showing today, so hold it to that.
+    await expect(page.getByTestId("shift-calendar-trigger")).toContainText(
+      "Today"
+    );
   });
 });
