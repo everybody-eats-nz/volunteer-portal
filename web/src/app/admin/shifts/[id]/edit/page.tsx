@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { offerWaitlistPlaces } from "@/lib/waitlist-offers.server";
+import { deleteNotificationsForDeletedShifts } from "@/lib/notifications";
+import { adminRosterHref } from "@/lib/admin-shift-links";
 import { format } from "date-fns";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
@@ -195,14 +197,17 @@ export default async function EditShiftPage({
     "use server";
 
     try {
-      // First delete all signups for this shift
-      await prisma.signup.deleteMany({
-        where: { shiftId: id },
-      });
-
-      // Then delete the shift
-      await prisma.shift.delete({
-        where: { id },
+      // Signups, then the notifications that deep-link to this shift (they
+      // have no FK/cascade to Shift, so they would otherwise outlive it), then
+      // the shift itself.
+      await prisma.$transaction(async (tx) => {
+        await tx.signup.deleteMany({
+          where: { shiftId: id },
+        });
+        await deleteNotificationsForDeletedShifts([id], tx);
+        await tx.shift.delete({
+          where: { id },
+        });
       });
     } catch {
       redirect(`/admin/shifts/${id}/edit?error=delete`);
@@ -226,11 +231,7 @@ export default async function EditShiftPage({
 
   // Every way back out of this page returns to the shift's own day and
   // restaurant, keeping the roster filters the admin arrived with.
-  const backToShiftsParams = new URLSearchParams({
-    date: formatInNZT(shift.start, "yyyy-MM-dd"),
-  });
-  if (shift.location) backToShiftsParams.set("location", shift.location);
-  const backToShiftsHref = `/admin/shifts?${backToShiftsParams.toString()}`;
+  const backToShiftsHref = adminRosterHref(shift);
 
   // Format existing shift data for form defaults (in NZ timezone)
   const defaultValues = {

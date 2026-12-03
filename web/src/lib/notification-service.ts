@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getEmailService } from "@/lib/email-service";
 import { isSameDayInNZT } from "@/lib/timezone";
+import { adminShiftHref } from "@/lib/admin-shift-links";
 import type {
   User,
   Shift,
@@ -245,7 +246,7 @@ export class NotificationService {
         type: "SHIFT_CANCELLATION_MANAGER",
         title,
         message,
-        actionUrl: `/admin/shifts/${shift.id}`, // Link to shift management page
+        actionUrl: adminShiftHref(shift.id), // Redirects to the shift's roster day
         relatedId: shift.id,
       },
     });

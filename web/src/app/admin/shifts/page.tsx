@@ -347,6 +347,20 @@ export default async function AdminShiftsPage({
           </Alert>
         )}
 
+        {/* Arrived from a link (e.g. an old notification) to a shift that
+            has since been deleted: /admin/shifts/[id] lands here. */}
+        {params.missing && (
+          <Alert className="mb-6 bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800">
+            <AlertDescription
+              data-testid="shift-missing-message"
+              className="text-amber-800 dark:text-amber-200"
+            >
+              That shift no longer exists. It may have been deleted, so the
+              roster is showing today instead.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {/* Toolbar — filters + quick actions on a single tray */}
         <div className="mb-8 flex flex-col gap-3 rounded-xl border bg-muted/40 p-2.5 shadow-sm 2xl:flex-row 2xl:items-center 2xl:justify-between">
           {/* Filters */}

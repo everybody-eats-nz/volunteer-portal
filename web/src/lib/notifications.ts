@@ -7,6 +7,7 @@ import {
 } from "./notification-helpers";
 import { sendPushToUser, sendPushToUsers } from "./services/expo-push";
 import { offerDeadlineLabel } from "@/lib/waitlist";
+import { adminShiftHref } from "@/lib/admin-shift-links";
 
 export interface CreateNotificationParams {
   userId: string;
@@ -667,7 +668,7 @@ export async function notifyManagersOfPendingSignup(
     type: "SHIFT_SIGNUP_REQUEST",
     title: "New signup to review",
     message: `${volunteerName} signed up for ${signup.shift.shiftType.name} on ${dateLabel} at ${location}`,
-    actionUrl: `/admin/shifts/${signup.shift.id}`,
+    actionUrl: adminShiftHref(signup.shift.id),
     relatedId: signup.shift.id,
   });
 }
@@ -775,7 +776,7 @@ export async function createWaitlistRemovedNotification(
  * are intentionally not matched.
  */
 function shiftActionUrls(shiftId: string): string[] {
-  return [`/shifts/${shiftId}`, `/admin/shifts/${shiftId}`];
+  return [`/shifts/${shiftId}`, adminShiftHref(shiftId)];
 }
 
 /**

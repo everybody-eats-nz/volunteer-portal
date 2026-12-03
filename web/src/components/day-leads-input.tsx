@@ -165,7 +165,10 @@ export function DayLeadsInput({
             Changed for this day
           </span>
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        {/* On a phone the actions take their own line (the negative margin
+            lines their icons up with the title) and wrap rather than spill
+            out of the card. */}
+        <div className="-ml-2.5 flex w-full flex-wrap items-center gap-1 sm:ml-auto sm:w-auto sm:shrink-0">
           <Button
             type="button"
             variant="ghost"

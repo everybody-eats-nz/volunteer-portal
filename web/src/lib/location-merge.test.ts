@@ -275,3 +275,29 @@ describe("planMealCollision", () => {
     expect(moveActivities).toBe(true);
   });
 });
+
+describe("applyLocationMerge deleted shifts", () => {
+  it("removes the notifications that link to a deleted duplicate shift", async () => {
+    const { db, fn } = mockDb();
+    fn("location", "findUnique").mockImplementation(async ({ where }) =>
+      where.name === "Wellington" ? { id: "loc-wgtn" } : null
+    );
+    const named = (id: string) => ({
+      ...shift(id, "2026-12-10T04:00:00Z"),
+      shiftType: { name: "Dishwasher" },
+    });
+    // An empty shift with an identical twin at the target is deleted.
+    fn("shift", "findMany").mockImplementation(async ({ where }) =>
+      where.location === "Wellington (old)" ? [named("dup")] : [named("twin")]
+    );
+    (prisma.$transaction as unknown as MockFn).mockImplementation(
+      async (run: (tx: unknown) => unknown) => run(db)
+    );
+
+    await applyLocationMerge("Wellington (old)", "Wellington");
+
+    expect(fn("notification", "deleteMany")).toHaveBeenCalledWith({
+      where: { actionUrl: { in: ["/shifts/dup", "/admin/shifts/dup"] } },
+    });
+  });
+});
