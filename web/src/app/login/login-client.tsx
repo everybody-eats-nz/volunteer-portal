@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useIsomorphicLayoutEffect } from "@/hooks/use-isomorphic-layout-effect";
@@ -23,6 +23,7 @@ import {
 import { Fingerprint, Archive } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isProductionEnv } from "@/lib/environment";
+import { safeCallbackUrl } from "@/lib/safe-callback-url";
 
 interface LoginClientProps {
   providers: Provider[];
@@ -92,6 +93,17 @@ export default function LoginClient({ providers }: LoginClientProps) {
   const router = useRouter();
   const { data: session, status } = useSession();
 
+  // The only way this page reads `callbackUrl`: anyone can write a login link,
+  // so it is followed only when it stays on this site. Browser only.
+  const getCallbackUrl = useCallback(
+    (fallback = "/dashboard") =>
+      safeCallbackUrl(searchParams.get("callbackUrl"), {
+        fallback,
+        origin: window.location.origin,
+      }),
+    [searchParams]
+  );
+
   // Check passkey support on mount (client-side only)
   useEffect(() => {
     const checkSupport = async () => {
@@ -120,18 +132,13 @@ export default function LoginClient({ providers }: LoginClientProps) {
   // Redirect to appropriate page if already logged in
   useEffect(() => {
     if (status === "authenticated" && session) {
-      const callbackUrl = searchParams.get("callbackUrl");
-      if (callbackUrl) {
-        // Use the callback URL if provided
-        router.push(callbackUrl);
-      } else {
-        // Redirect admins to admin dashboard, volunteers to regular dashboard
-        const redirectPath =
-          session.user?.role === "ADMIN" ? "/admin" : "/dashboard";
-        router.push(redirectPath);
-      }
+      // Without a callback URL, admins go to the admin dashboard and
+      // volunteers to the regular one
+      router.push(
+        getCallbackUrl(session.user?.role === "ADMIN" ? "/admin" : "/dashboard")
+      );
     }
-  }, [session, status, router, searchParams]);
+  }, [session, status, router, getCallbackUrl]);
 
   // Derive initial messages from URL parameters
   const initialMessages = useMemo(() => {
@@ -208,7 +215,7 @@ export default function LoginClient({ providers }: LoginClientProps) {
     setSuccessMessage(null);
     setIsLoading(true);
 
-    const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+    const callbackUrl = getCallbackUrl();
 
     // With `redirect: true`, next-auth owns the post-login navigation and
     // signIn never resolves with a result. On success it does a full-page
@@ -241,7 +248,7 @@ export default function LoginClient({ providers }: LoginClientProps) {
     setSuccessMessage(null);
     setReactivateLoading(true);
 
-    const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+    const callbackUrl = getCallbackUrl();
 
     const res = await signIn("credentials", {
       email,
@@ -269,7 +276,7 @@ export default function LoginClient({ providers }: LoginClientProps) {
     setSuccessMessage(null);
     setOauthLoading(providerId);
 
-    const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+    const callbackUrl = getCallbackUrl();
 
     try {
       await signIn(providerId, {
@@ -290,7 +297,7 @@ export default function LoginClient({ providers }: LoginClientProps) {
     try {
       const authResponse = await authenticateWithPasskey(email || undefined);
 
-      const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+      const callbackUrl = getCallbackUrl();
 
       const result = await signIn("passkey", {
         authenticationResponse: JSON.stringify(authResponse),
@@ -340,7 +347,7 @@ export default function LoginClient({ providers }: LoginClientProps) {
 
     // Use the callbackUrl from query params, or redirect based on user type
     const defaultCallbackUrl = userType === "admin" ? "/admin" : "/dashboard";
-    const callbackUrl = searchParams.get("callbackUrl") || defaultCallbackUrl;
+    const callbackUrl = getCallbackUrl(defaultCallbackUrl);
 
     const credentials = {
       volunteer: {
