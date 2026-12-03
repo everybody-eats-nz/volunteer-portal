@@ -8,6 +8,7 @@ import { AdminPageWrapper } from "@/components/admin-page-wrapper";
 import { PageContainer } from "@/components/page-container";
 import { getActiveLocationNames } from "@/lib/locations";
 import { formatInNZT } from "@/lib/timezone";
+import { adminRosterHref } from "@/lib/admin-shift-links";
 import {
   RESPONSE_TARGET_HOURS,
   summariseApplications,
@@ -86,6 +87,7 @@ export default async function ApplicationsAnalyticsPage({
         },
         shift: {
           select: {
+            id: true,
             start: true,
             location: true,
             shiftType: { select: { name: true } },
@@ -115,10 +117,7 @@ export default async function ApplicationsAnalyticsPage({
     shiftName: s.shift.shiftType.name,
     shiftWhen: formatInNZT(s.shift.start, "EEE d MMM, h:mma"),
     location: s.shift.location,
-    rosterHref: `/admin/shifts?${new URLSearchParams({
-      date: formatInNZT(s.shift.start, "yyyy-MM-dd"),
-      ...(s.shift.location ? { location: s.shift.location } : {}),
-    }).toString()}`,
+    rosterHref: adminRosterHref(s.shift, { highlight: true }),
     waitingHours: (now.getTime() - s.appliedAt!.getTime()) / HOUR_MS,
   }));
 

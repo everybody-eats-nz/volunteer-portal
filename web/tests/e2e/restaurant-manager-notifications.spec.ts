@@ -226,7 +226,7 @@ test.describe("Restaurant Manager Shift Cancellation Notifications", () => {
   test("restaurant managers navigation link is visible in admin dashboard", async ({
     page,
   }) => {
-    await page.goto("/admin");
+    await gotoSettled(page, "/admin");
 
     // Check that the Restaurant Managers link is in the Quick Actions section
     await expect(page.getByTestId("restaurant-managers-button")).toBeVisible();
