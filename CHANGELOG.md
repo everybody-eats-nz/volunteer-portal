@@ -1,3 +1,9 @@
+## [0.211.1] - 2026-12-03
+
+### Changes
+- fix(admin): open the shift's roster from signup notifications instead of 404 ([#1454](https://github.com/everybody-eats-nz/volunteer-portal/pull/1454)) by @malinmalliyawadu
+
+
 ## [0.211.0] - 2026-11-30
 
 ### Changes
