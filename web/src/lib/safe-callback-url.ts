@@ -16,10 +16,15 @@ const UNSAFE_CHARACTERS = /[\\\u0000-\u001f\u007f]/;
 
 /** Undoes percent-encoding of ASCII characters, however many layers deep. */
 function decodeAscii(value: string): string {
-  const decoded = value.replace(/%([0-7][0-9a-f])/gi, (_, hex: string) =>
-    String.fromCharCode(parseInt(hex, 16))
-  );
-  return decoded === value ? value : decodeAscii(decoded);
+  let current = value;
+  let previous: string;
+  do {
+    previous = current;
+    current = previous.replace(/%([0-7][0-9a-f])/gi, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16))
+    );
+  } while (current !== previous);
+  return current;
 }
 
 function isPathOnThisSite(path: string): boolean {
