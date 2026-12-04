@@ -175,8 +175,12 @@ export async function POST(
       },
     });
 
+    // Adding someone to a shift that has already started is record keeping,
+    // so nobody is emailed or notified about it
+    const hasStarted = shift.start <= new Date();
+
     // Send confirmation email if status is CONFIRMED (fire-and-forget with timeout)
-    if (status === "CONFIRMED") {
+    if (status === "CONFIRMED" && !hasStarted) {
       // Check if this is the volunteer's first confirmed shift
       const isFirstShift = await isFirstConfirmedShift(volunteer.id, shift.id);
 
@@ -237,7 +241,7 @@ export async function POST(
       }
     }
 
-    if (status === "WAITLISTED") {
+    if (status === "WAITLISTED" && !hasStarted) {
       try {
         await createWaitlistConfirmRequestNotification(
           volunteer.id,
@@ -255,9 +259,14 @@ export async function POST(
         console.error("Error creating waitlist notification:", notificationError);
       }
 
+    }
+
+    if (status === "WAITLISTED") {
       return NextResponse.json({
         ...signup,
-        message: "Added to the waitlist. They've been asked to keep their place.",
+        message: hasStarted
+          ? "Added to the waitlist."
+          : "Added to the waitlist. They've been asked to keep their place.",
         isOverCapacity: false,
       });
     }

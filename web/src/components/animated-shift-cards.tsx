@@ -737,8 +737,8 @@ export function AnimatedShiftCards({ shifts, shiftIdToTypeName }: AnimatedShiftC
                               {shift.shiftType.name}
                             </h3>
                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                              <Clock className="h-4 w-4" />
-                              <span className="font-medium">
+                              <Clock className="h-4 w-4 shrink-0" />
+                              <span className="font-medium text-balance">
                                 {formatInNZT(shift.start, "h:mm a")} - {formatInNZT(shift.end, "h:mm a")}
                               </span>
                             </div>

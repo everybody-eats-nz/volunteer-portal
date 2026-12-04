@@ -82,8 +82,8 @@ export function DeleteAllShiftsDialog({
             Delete All Shifts
           </ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            Are you sure you want to delete all shifts for this day? This action
-            cannot be undone.
+            Are you sure you want to delete all shifts for this day? You can
+            restore them for 30 days.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
@@ -157,9 +157,9 @@ export function DeleteAllShiftsDialog({
           <Alert>
             <AlertTriangleIcon className="h-4 w-4" />
             <AlertDescription>
-              This will permanently delete all {shiftCount} shift
-              {shiftCount !== 1 ? "s" : ""} and associated data. This action
-              cannot be undone.
+              This removes all {shiftCount} shift
+              {shiftCount !== 1 ? "s" : ""} and their signups. To undo, use
+              Restore deleted shifts in the Delete menu.
             </AlertDescription>
           </Alert>
         </div>

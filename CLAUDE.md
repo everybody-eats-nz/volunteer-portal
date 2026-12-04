@@ -213,7 +213,7 @@ Rate limiting available via `src/lib/rate-limit.ts`.
 
 SSE (Server-Sent Events) for real-time notifications — utilities in `src/lib/sse-*.ts` and `better-sse`.
 
-### Database Schema (52 Models)
+### Database Schema (53 Models)
 
 **Core**:
 - **User** — Volunteer profiles with emergency contacts, role (`VOLUNTEER`/`ADMIN`), volunteer grade
@@ -222,6 +222,7 @@ SSE (Server-Sent Events) for real-time notifications — utilities in `src/lib/s
 - **Signup** — Shift registrations with status tracking (`SignupStatus` enum). `appliedAt` / `respondedAt` / `response` (`SignupResponse`) feed the 48-hour response report at `/admin/analytics/applications`; `waitlistAddedByAdminAt` / `waitlistConfirmedAt` mean an admin-placed waitlist spot the volunteer must keep before being offered places; `noShowMarkedAt` queues the no-show email sent by `/api/cron/no-show-emails` after the shift. A volunteer may hold at most `MAX_PENDING_APPLICATIONS` (5) PENDING signups on upcoming shifts (`src/lib/application-limit.ts`); confirmed, waitlisted and instantly-approved signups never count, and admin assignment bypasses it
 - **Location** — Restaurant locations
 - **LocationBudget** - Annual koha budget per location per year (annual target + planned service nights); drives nightly targets and `/admin/analytics/budget`
+- **DeletedShiftBatch** - Snapshot of each admin shift deletion, restorable for 30 days from the schedule's Delete menu. Delete shifts only through `deleteShiftsWithSnapshot` (`src/lib/services/shift-deletion.ts`), and add any new shift or signup child model to the snapshot. Shifts that have already started can be created (opt-in) and filled without emailing anyone
 
 **Gamification & Social**:
 - **Achievement** / **UserAchievement** — Achievement system with categories (`MILESTONE`, `DEDICATION`, `IMPACT`, `SPECIALIZATION`)

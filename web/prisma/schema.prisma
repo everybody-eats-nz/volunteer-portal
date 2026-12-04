@@ -1774,3 +1774,23 @@ model YearInReviewVideo {
   // The render queue picks the oldest QUEUED job.
   @@index([status, updatedAt])
 }
+
+// What a shift deletion removed, kept so an admin can put it back. One row per
+// delete action. `snapshot` holds the deleted rows verbatim (shifts, signups,
+// walk-ins, approval history and the notifications that linked to them), which
+// includes volunteers' details, so batches are pruned after the restore window
+// (see `lib/services/shift-deletion.ts`).
+model DeletedShiftBatch {
+  id              String    @id @default(cuid())
+  location        String?
+  firstShiftStart DateTime
+  lastShiftStart  DateTime
+  shiftCount      Int
+  volunteerCount  Int
+  snapshot        Json
+  deletedById     String?
+  deletedAt       DateTime  @default(now())
+  restoredAt      DateTime?
+
+  @@index([location, deletedAt])
+}

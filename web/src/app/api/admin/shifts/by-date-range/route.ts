@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
-import { deleteNotificationsForDeletedShifts } from "@/lib/notifications";
+import { deleteShiftsWithSnapshot } from "@/lib/services/shift-deletion";
 import { startOfDay, endOfDay, differenceInCalendarDays } from "date-fns";
 import { parseISOInNZT, toUTC } from "@/lib/timezone";
 
@@ -146,32 +146,7 @@ export async function DELETE(request: NextRequest) {
       0
     );
 
-    // Delete in a transaction: signups → shifts
-    await prisma.$transaction(async (tx) => {
-      // Delete all signups for these shifts
-      await tx.signup.deleteMany({
-        where: { shiftId: { in: shiftIds } },
-      });
-
-      // Clear dangling notifications deep-linking to these shifts. The
-      // Notification model has no FK/cascade to Shift, so their
-      // `/shifts/{id}` and `/admin/shifts/{id}` links would otherwise survive
-      // as dead "Shift not found" links.
-      const { count } = await deleteNotificationsForDeletedShifts(
-        shiftIds,
-        tx
-      );
-      if (count > 0) {
-        console.info(
-          `Cleaned up ${count} dangling notification(s) for ${shiftIds.length} deleted shift(s)`
-        );
-      }
-
-      // Delete the shifts
-      await tx.shift.deleteMany({
-        where: { id: { in: shiftIds } },
-      });
-    });
+    await deleteShiftsWithSnapshot(shiftIds, session.user.id);
 
     return NextResponse.json({
       success: true,

@@ -649,7 +649,7 @@ test.describe("Admin Shifts Page", () => {
         ).toContainText("Reject Volunteer Signup");
         await expect(
           page.locator('[data-testid*="reject-dialog-description"]').first()
-        ).toContainText("cannot be undone");
+        ).toContainText("restore");
       }
     });
   });

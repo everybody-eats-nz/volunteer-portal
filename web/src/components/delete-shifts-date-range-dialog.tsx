@@ -145,7 +145,7 @@ export function DeleteShiftsDateRangeDialog({
           </ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
             Every shift at {location} between the selected dates will be
-            permanently deleted. This action cannot be undone.
+            deleted. You can restore them for 30 days from the Delete menu.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 

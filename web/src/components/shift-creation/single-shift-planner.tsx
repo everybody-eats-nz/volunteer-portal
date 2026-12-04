@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useFormStatus } from "react-dom";
-import { format, isBefore, startOfDay } from "date-fns";
+import { format } from "date-fns";
 import {
   CalendarIcon,
   CheckIcon,
@@ -11,6 +11,7 @@ import {
   PlusIcon,
   SparklesIcon,
 } from "lucide-react";
+import { PastShiftsToggle } from "./past-shifts-toggle";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { formatInNZT } from "@/lib/timezone";
 import { PlannerSection } from "./planner-section";
 import { RunSheet, RunSheetLine } from "./run-sheet";
 import { AutoApprovalToggle } from "./auto-approval-toggle";
@@ -113,6 +115,7 @@ export function SingleShiftPlanner({
     string | null
   >(null);
   const [attempted, setAttempted] = React.useState(false);
+  const [allowPast, setAllowPast] = React.useState(false);
 
   const applyTemplate = (template: TemplateOption) => {
     if (appliedTemplateId === template.id) {
@@ -169,13 +172,17 @@ export function SingleShiftPlanner({
 
   const shiftTypeName = shiftTypes.find((t) => t.id === shiftTypeId)?.name;
   const capacityNumber = Number.parseInt(capacity, 10);
-  const dateInPast = date ? isBefore(date, startOfDay(new Date())) : false;
+  // Compared as NZ wall-clock strings, matching how the server reads them
+  const nowNZ = formatInNZT(new Date(), "yyyy-MM-dd HH:mm");
+  const isPast = date
+    ? `${format(date, "yyyy-MM-dd")} ${startTime || "23:59"}` <= nowNZ
+    : false;
 
   const warnings: string[] = [];
   if (!shiftTypeId) warnings.push("Choose a shift type");
   if (!location) warnings.push("Choose a location");
   if (!date) warnings.push("Pick a date");
-  else if (dateInPast) warnings.push("The date is in the past");
+  if (isPast && !allowPast) warnings.push("Confirm this past shift");
   if (!startTime || !endTime) warnings.push("Set start and end times");
   else if (endTime <= startTime)
     warnings.push("End time must be after start time");
@@ -439,7 +446,6 @@ export function SingleShiftPlanner({
                     selected={date}
                     onSelect={setDate}
                     autoFocus
-                    disabled={{ before: new Date() }}
                   />
                 </PopoverContent>
               </Popover>
@@ -480,6 +486,13 @@ export function SingleShiftPlanner({
               />
             </div>
           </div>
+          {isPast && (
+            <PastShiftsToggle
+              checked={allowPast}
+              onChange={setAllowPast}
+              label="This shift has already started. Create it anyway"
+            />
+          )}
         </PlannerSection>
 
         <PlannerSection
