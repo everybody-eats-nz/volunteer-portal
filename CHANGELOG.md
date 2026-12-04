@@ -1,3 +1,9 @@
+## [0.211.2] - 2026-12-04
+
+### Changes
+- fix(auth): keep login callbackUrl on this site ([#1455](https://github.com/everybody-eats-nz/volunteer-portal/pull/1455)) by @malinmalliyawadu
+
+
 ## [0.211.1] - 2026-12-03
 
 ### Changes
