@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { offerWaitlistPlaces } from "@/lib/waitlist-offers.server";
-import { deleteNotificationsForDeletedShifts } from "@/lib/notifications";
+import { deleteShiftsWithSnapshot } from "@/lib/services/shift-deletion";
 import { adminRosterHref } from "@/lib/admin-shift-links";
 import { format } from "date-fns";
 import { getServerSession } from "next-auth";
@@ -196,19 +196,11 @@ export default async function EditShiftPage({
   async function deleteShift() {
     "use server";
 
+    const actor = await getServerSession(authOptions);
+    if (actor?.user?.role !== "ADMIN") redirect("/dashboard");
+
     try {
-      // Signups, then the notifications that deep-link to this shift (they
-      // have no FK/cascade to Shift, so they would otherwise outlive it), then
-      // the shift itself.
-      await prisma.$transaction(async (tx) => {
-        await tx.signup.deleteMany({
-          where: { shiftId: id },
-        });
-        await deleteNotificationsForDeletedShifts([id], tx);
-        await tx.shift.delete({
-          where: { id },
-        });
-      });
+      await deleteShiftsWithSnapshot([id], actor.user.id);
     } catch {
       redirect(`/admin/shifts/${id}/edit?error=delete`);
     }

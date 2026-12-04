@@ -122,7 +122,10 @@ export default async function NewShiftPage({
 
     // Use NZ timezone for "now" to ensure consistent validation
     const now = toUTC(nowInNZT());
-    if (start <= now) redirect("/admin/shifts/new?error=past&tab=single");
+    const isPast = start <= now;
+    // Backfilling is allowed, but only when the admin says so
+    if (isPast && formData.get("allowPast") !== "on")
+      redirect("/admin/shifts/new?error=past&tab=single");
 
     try {
       // Create the shift
@@ -139,7 +142,8 @@ export default async function NewShiftPage({
         ),
       });
 
-      // Auto-assign matching regular volunteers
+      // Auto-assign matching regular volunteers. Not on backfilled shifts:
+      // who was there is a record, so the admin adds them by hand.
       const dayOfWeek = formatInNZT(start, "EEEE");
       const regularVolunteers = await prisma.regularVolunteer.findMany({
         where: {
@@ -151,7 +155,9 @@ export default async function NewShiftPage({
         },
       });
 
-      await createRegularVolunteerSignups([shift], regularVolunteers);
+      if (!isPast) {
+        await createRegularVolunteerSignups([shift], regularVolunteers);
+      }
     } catch (error) {
       console.error("Shift creation error:", error);
       redirect("/admin/shifts/new?error=create&tab=single");
@@ -223,6 +229,7 @@ export default async function NewShiftPage({
       },
     });
 
+    const allowPast = formData.get("allowPast") === "on";
     const shifts = [];
     // Iterate through date range in NZ timezone
     let current = new Date(start.getTime());
@@ -243,8 +250,8 @@ export default async function NewShiftPage({
           const shiftStart = createNZDate(dateStr, startHour, startMinute);
           const shiftEnd = createNZDate(dateStr, endHour, endMinute);
 
-          // Only create future shifts (compare in NZ timezone)
-          if (shiftStart > now) {
+          // Past shifts only when backfilling (compare in NZ timezone)
+          if (allowPast || shiftStart > now) {
             shifts.push({
               shiftTypeId: template.shiftTypeId,
               start: shiftStart,
@@ -275,7 +282,9 @@ export default async function NewShiftPage({
 
       // Auto-assign matching regular volunteers to all created shifts
       const shiftConfigs = new Map<string, Set<string>>();
-      for (const shift of createdShifts) {
+      // Backfilled shifts get no automatic regulars
+      const upcomingShifts = createdShifts.filter((shift) => shift.start > now);
+      for (const shift of upcomingShifts) {
         const dayOfWeek = formatInNZT(shift.start, "EEEE");
         const key = `${shift.shiftTypeId}|${shift.location || ""}`;
         if (!shiftConfigs.has(key)) {
@@ -301,7 +310,10 @@ export default async function NewShiftPage({
         )
       ).flat();
 
-      await createRegularVolunteerSignups(createdShifts, allRegularVolunteers);
+      await createRegularVolunteerSignups(
+        upcomingShifts,
+        allRegularVolunteers
+      );
     } catch (error) {
       console.error("Bulk creation error:", error);
       redirect("/admin/shifts/new?error=bulk_create");

@@ -12,6 +12,7 @@ import {
 } from "date-fns";
 import { DateRange } from "react-day-picker";
 import { CalendarIcon, ChevronDownIcon, Loader2 } from "lucide-react";
+import { PastShiftsToggle } from "./past-shifts-toggle";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -89,6 +90,7 @@ export function WeeklyPlanner({
     Set<string>
   >(() => new Set());
   const [attempted, setAttempted] = React.useState(false);
+  const [allowPast, setAllowPast] = React.useState(false);
 
   const templateGroups = React.useMemo(
     () => groupTemplatesByLocation(templates, locations),
@@ -105,8 +107,9 @@ export function WeeklyPlanner({
     }).filter((day) => selectedDays.has(DAY_NAME_BY_INDEX[getDay(day)]));
   }, [dateRange, selectedDays]);
 
+  const hasPastDays = matchingDays.some((day) => !isBefore(today, day));
   const serviceDays = matchingDays.filter(
-    (day) => !isBefore(day, today)
+    (day) => allowPast || !isBefore(day, today)
   );
   const pastDaysExcluded = matchingDays.length - serviceDays.length;
   const includesToday = serviceDays.some((day) => isSameDay(day, today));
@@ -135,7 +138,7 @@ export function WeeklyPlanner({
     warnings.push("No selected weekdays fall inside this date range");
   }
   if (warnings.length === 0 && serviceDays.length === 0 && pastDaysExcluded > 0) {
-    warnings.push("Every matching day in this range is in the past");
+    warnings.push("These days are in the past. Include past shifts");
   }
 
   const lines: RunSheetLine[] = [];
@@ -170,7 +173,7 @@ export function WeeklyPlanner({
   let note: string | undefined;
   if (pastDaysExcluded > 0 && serviceDays.length > 0) {
     note = "Days before today are skipped.";
-  } else if (includesToday) {
+  } else if (includesToday && !allowPast) {
     note = "Shifts today that would start before now are skipped.";
   }
 
@@ -258,7 +261,6 @@ export function WeeklyPlanner({
                     onSelect={setDateRange}
                     autoFocus
                     numberOfMonths={2}
-                    disabled={{ before: new Date() }}
                   />
                 </PopoverContent>
               </Popover>
@@ -274,6 +276,13 @@ export function WeeklyPlanner({
                 name="endDate"
                 value={dateRange?.to ? format(dateRange.to, "yyyy-MM-dd") : ""}
               />
+              {hasPastDays && (
+                <PastShiftsToggle
+                  checked={allowPast}
+                  onChange={setAllowPast}
+                  label="Include past shifts"
+                />
+              )}
             </div>
 
             <fieldset>

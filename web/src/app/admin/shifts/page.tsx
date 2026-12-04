@@ -332,7 +332,7 @@ export default async function AdminShiftsPage({
               data-testid="shift-deleted-message"
               className="text-red-800 dark:text-red-200"
             >
-              Shift deleted successfully!
+              Shift deleted successfully! You can restore it for 30 days from the Delete menu.
             </AlertDescription>
           </Alert>
         )}
@@ -342,7 +342,21 @@ export default async function AdminShiftsPage({
               data-testid="shifts-bulk-deleted-message"
               className="text-red-800 dark:text-red-200"
             >
-              {params.bulkDeleted} shift{Number(params.bulkDeleted) !== 1 ? "s" : ""} deleted successfully!
+              {params.bulkDeleted} shift{Number(params.bulkDeleted) !== 1 ? "s" : ""} deleted successfully! You can restore
+              {Number(params.bulkDeleted) !== 1 ? " them" : " it"} for 30 days from
+              the Delete menu.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {params.restored && (
+          <Alert className="mb-6 bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800">
+            <AlertDescription
+              data-testid="shifts-restored-message"
+              className="text-green-800 dark:text-green-200"
+            >
+              {params.restored} shift{Number(params.restored) !== 1 ? "s" : ""}{" "}
+              restored, with their signups.
             </AlertDescription>
           </Alert>
         )}

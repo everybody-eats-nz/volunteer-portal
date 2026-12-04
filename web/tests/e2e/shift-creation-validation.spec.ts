@@ -136,14 +136,16 @@ test.describe("Shift Creation Form Validation", () => {
       await rangeInput.click();
       await expect(page.getByRole("dialog")).toBeVisible();
 
-      // Select start date (first selectable date - past days are disabled)
+      // Past days are selectable (for backfilling), so start from the end of the
+      // two visible months to stay clear of them
       const dateButtons = page.locator(
         '[role="gridcell"] button:not([disabled])'
       );
-      await dateButtons.first().click();
+      const total = await dateButtons.count();
+      await dateButtons.nth(total - 8).click();
 
       // Select end date (a few days later)
-      await dateButtons.nth(5).click();
+      await dateButtons.nth(total - 3).click();
 
       // Close the picker by clicking outside or pressing Escape
       await page.keyboard.press("Escape");

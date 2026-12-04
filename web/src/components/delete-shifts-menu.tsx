@@ -2,16 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarX2, ChevronDown, Trash2 } from "lucide-react";
+import { CalendarX2, ChevronDown, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DeleteAllShiftsDialog } from "@/components/delete-all-shifts-dialog";
 import { DeleteShiftsDateRangeDialog } from "@/components/delete-shifts-date-range-dialog";
+import { RestoreShiftsDialog } from "@/components/restore-shifts-dialog";
 import { parseISOInNZT } from "@/lib/timezone";
 
 interface DeleteShiftsMenuProps {
@@ -34,6 +36,18 @@ export function DeleteShiftsMenu({
   const router = useRouter();
   const [dayDialogOpen, setDayDialogOpen] = useState(false);
   const [rangeDialogOpen, setRangeDialogOpen] = useState(false);
+
+  const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
+
+  const showRestored = (restoredCount: number, restoredDate: string) => {
+    const params = new URLSearchParams({
+      restored: String(restoredCount),
+      date: restoredDate,
+      location,
+    });
+    router.push(`/admin/shifts?${params.toString()}`);
+    router.refresh();
+  };
 
   const redirectAfterDelete = (deletedCount: number) => {
     // Preserve current date and location filters when redirecting
@@ -117,6 +131,14 @@ export function DeleteShiftsMenu({
             <CalendarX2 className="h-4 w-4" />
             Shifts in a date range...
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={() => setRestoreDialogOpen(true)}
+            data-testid="restore-shifts-menu-item"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Restore deleted shifts...
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -129,6 +151,12 @@ export function DeleteShiftsMenu({
         date={date}
         location={location}
         onDelete={handleDeleteDay}
+      />
+      <RestoreShiftsDialog
+        open={restoreDialogOpen}
+        onOpenChange={setRestoreDialogOpen}
+        location={location}
+        onRestored={showRestored}
       />
       <DeleteShiftsDateRangeDialog
         open={rangeDialogOpen}
