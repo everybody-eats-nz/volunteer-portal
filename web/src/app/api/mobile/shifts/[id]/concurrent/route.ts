@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireMobileUser } from "@/lib/mobile-auth";
 import { getConcurrentShifts, getShiftDate, isDayShift } from "@/lib/concurrent-shifts";
 import { visibleSignupsWhere } from "@/lib/signup-visibility";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/shifts/[id]/concurrent
@@ -122,7 +123,7 @@ export async function GET(
           s.user.name ??
           [s.user.firstName, s.user.lastName].filter(Boolean).join(" ") ??
           "Volunteer",
-        profilePhotoUrl: s.user.profilePhotoUrl,
+        profilePhotoUrl: apiPhotoUrl(s.user.id, s.user.profilePhotoUrl),
         shiftTypeName: shiftTypeMap.get(s.shiftId) ?? null,
         isFriend: friendIds.has(s.user.id),
         // Volunteers still waiting on an admin are labelled as such in the

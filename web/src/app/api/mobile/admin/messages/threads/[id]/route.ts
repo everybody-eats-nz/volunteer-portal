@@ -3,6 +3,7 @@ import type { Prisma } from "@/generated/client";
 import { requireMobileAdmin } from "@/lib/mobile-auth";
 import { prisma } from "@/lib/prisma";
 import { listMessages } from "@/lib/services/messaging";
+import { apiPhotoUrl, withSenderPhotoUrls } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/admin/messages/threads/[id]
@@ -66,9 +67,15 @@ export async function GET(
       id: thread.id,
       status: thread.status,
       lastMessageAt: thread.lastMessageAt,
-      volunteer: thread.volunteer,
+      volunteer: {
+        ...thread.volunteer,
+        profilePhotoUrl: apiPhotoUrl(
+          thread.volunteer.id,
+          thread.volunteer.profilePhotoUrl
+        ),
+      },
     },
-    messages,
+    messages: withSenderPhotoUrls(messages),
     upcomingShiftCount,
   });
 }

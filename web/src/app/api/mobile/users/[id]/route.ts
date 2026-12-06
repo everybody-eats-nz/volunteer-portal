@@ -12,6 +12,7 @@ import {
   achievementTargetLabel,
   parseAchievementCriteria,
 } from "@/lib/achievement-utils";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 type AchievementItem = {
   id: string;
@@ -518,7 +519,7 @@ export async function GET(
       id: target.id,
       name: displayName,
       firstName: target.firstName ?? target.name?.split(" ")[0] ?? "Volunteer",
-      profilePhotoUrl: target.profilePhotoUrl ?? undefined,
+      profilePhotoUrl: apiPhotoUrl(target.id, target.profilePhotoUrl) ?? undefined,
       grade,
       totalShifts,
       hoursVolunteered: displayHours(hoursResult[0].hours),

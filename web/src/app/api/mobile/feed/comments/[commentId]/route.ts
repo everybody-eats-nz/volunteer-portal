@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireMobileUser } from "@/lib/mobile-auth";
 import { filterContent } from "@/lib/content-filter";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 /**
  * PATCH /api/mobile/feed/comments/[commentId]
@@ -65,7 +66,8 @@ export async function PATCH(
       id: updated.id,
       userId: updated.userId,
       userName: updated.user.firstName ?? updated.user.name ?? "Volunteer",
-      profilePhotoUrl: updated.user.profilePhotoUrl ?? undefined,
+      profilePhotoUrl:
+        apiPhotoUrl(updated.user.id, updated.user.profilePhotoUrl) ?? undefined,
       text: updated.text,
       timestamp: updated.createdAt.toISOString(),
     },

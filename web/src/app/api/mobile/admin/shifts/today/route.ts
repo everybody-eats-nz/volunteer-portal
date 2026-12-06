@@ -3,6 +3,7 @@ import { startOfDay, endOfDay } from "date-fns";
 import { requireMobileAdmin } from "@/lib/mobile-auth";
 import { prisma } from "@/lib/prisma";
 import { formatInNZT, parseISOInNZT, toUTC } from "@/lib/timezone";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/admin/shifts/today?date=YYYY-MM-DD&location=
@@ -85,7 +86,7 @@ export async function GET(req: Request) {
           [s.user.firstName, s.user.lastName].filter(Boolean).join(" ") ||
           s.user.name ||
           "Volunteer",
-        profilePhotoUrl: s.user.profilePhotoUrl,
+        profilePhotoUrl: apiPhotoUrl(s.user.id, s.user.profilePhotoUrl),
       },
     }));
 
