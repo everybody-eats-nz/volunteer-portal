@@ -318,6 +318,44 @@ describe("GET /api/mobile/shifts", () => {
     ]);
   });
 
+  it("links to volunteers' inline photos instead of inlining them", async () => {
+    // Most stored photos are base64 data URIs, and every visible signup is
+    // listed twice (per shift and per session), so inlining them ran the
+    // Shifts tab's payload to megabytes on volunteers' mobile data.
+    const inlinePhoto = `data:image/jpeg;base64,${"A".repeat(10_000)}`;
+    const hostedPhoto = "https://project.supabase.co/storage/v1/object/public/p.jpg";
+    const mine = makeSignup(
+      "mine",
+      new Date("2026-07-16T17:30:00Z"),
+      new Date("2026-07-16T21:30:00Z")
+    );
+    const visibleSignup = (id: string, profilePhotoUrl: string) => ({
+      shiftId: "shift-mine",
+      status: "CONFIRMED",
+      user: { id, name: id, firstName: id, lastName: null, profilePhotoUrl },
+    });
+    stubSignupQueries({
+      mine: [mine],
+      visible: [
+        visibleSignup("inline-user", inlinePhoto),
+        visibleSignup("hosted-user", hostedPhoto),
+      ],
+    });
+
+    const res = await GET(makeRequest());
+    const body = await res.text();
+    const json = JSON.parse(body);
+
+    expect(body).not.toContain("data:image");
+    const [onShift] = Object.values(json.shiftFriends) as {
+      id: string;
+      profilePhotoUrl: string;
+    }[][];
+    const byId = new Map(onShift.map((f) => [f.id, f.profilePhotoUrl]));
+    expect(byId.get("inline-user")).toMatch(/\/api\/photos\/inline-user\/[\w-]{22}$/);
+    expect(byId.get("hosted-user")).toBe(hostedPhoto);
+  });
+
   it("returns the calendar window's day themes and closed days", async () => {
     stubSignupQueries();
     const themes = {

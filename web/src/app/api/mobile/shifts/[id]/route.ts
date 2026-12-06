@@ -17,6 +17,7 @@ import { getCmsEventsForShift } from "@/lib/services/marketing-cms";
 import { getDayLeadsForShifts } from "@/lib/day-leads.server";
 import { formatInNZT } from "@/lib/timezone";
 import { isSignupVisible } from "@/lib/signup-visibility";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/shifts/[id]
@@ -179,7 +180,7 @@ export async function GET(
     return {
       id: visible ? s.user.id : s.id,
       name: isSelf ? "You" : visible ? displayName : "Volunteer",
-      profilePhotoUrl: visible ? s.user.profilePhotoUrl : null,
+      profilePhotoUrl: visible ? apiPhotoUrl(s.user.id, s.user.profilePhotoUrl) : null,
       isFriend: visible && friendIds.has(s.user.id),
       status: s.status === "REGULAR_PENDING" ? "PENDING" : s.status,
     };

@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { prisma } from "@/lib/prisma";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 const ISSUER = "everybody-eats";
 const AUDIENCE = "mobile";
@@ -113,7 +114,7 @@ export function toMobileUser(
     name: user.name,
     email: user.email,
     role: user.role as "VOLUNTEER" | "ADMIN",
-    image: user.profilePhotoUrl,
+    image: apiPhotoUrl(user.id, user.profilePhotoUrl),
     profileComplete,
     agreementsAccepted: Boolean(
       user.volunteerAgreementAccepted && user.healthSafetyPolicyAccepted

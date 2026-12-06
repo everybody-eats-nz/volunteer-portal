@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@/generated/client";
 import { requireMobileAdmin } from "@/lib/mobile-auth";
 import { prisma } from "@/lib/prisma";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/admin/signups/pending
@@ -90,7 +91,7 @@ export async function GET(req: Request) {
         s.user.name ||
         s.user.email,
       email: s.user.email,
-      profilePhotoUrl: s.user.profilePhotoUrl,
+      profilePhotoUrl: apiPhotoUrl(s.user.id, s.user.profilePhotoUrl),
       volunteerGrade: s.user.volunteerGrade,
     },
     shift: {

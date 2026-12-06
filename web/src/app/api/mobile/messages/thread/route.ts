@@ -12,6 +12,7 @@ import {
   getPrimaryLocationForVolunteer,
 } from "@/lib/services/messaging-hours";
 import { prisma } from "@/lib/prisma";
+import { withSenderPhotoUrls } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/messages/thread
@@ -52,7 +53,7 @@ export async function GET(request: Request) {
         lastMessageAt: thread.lastMessageAt,
         unread,
       },
-      messages,
+      messages: withSenderPhotoUrls(messages),
       hours: hoursStatus
         ? {
             location: primaryLocation,

@@ -5,6 +5,7 @@ import {
   sendMessage,
   MessagingError,
 } from "@/lib/services/messaging";
+import { withSenderPhotoUrls } from "@/lib/profile-photo-urls";
 
 export async function POST(request: Request) {
   const auth = await requireMobileUser(request);
@@ -32,7 +33,8 @@ export async function POST(request: Request) {
       senderRole: "VOLUNTEER",
       body,
     });
-    return NextResponse.json({ message });
+    const [withPhotoUrl] = withSenderPhotoUrls([message]);
+    return NextResponse.json({ message: withPhotoUrl });
   } catch (err) {
     if (err instanceof MessagingError) {
       const code =

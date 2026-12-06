@@ -3,7 +3,7 @@ import { BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -200,20 +200,24 @@ export default function TeamThreadScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
+  // Load on focus (which includes the first mount), then poll while focused.
+  // `active` stops a poll that is mid-request when the screen loses focus
+  // from scheduling the next one: clearing the timer alone missed that case
+  // and left the poll running for the rest of the session, one more loop
+  // per visit, each re-downloading the thread.
   useFocusEffect(
     useCallback(() => {
+      let active = true;
       void refresh();
       const tick = () => {
+        if (!active) return;
         pollTimerRef.current = setTimeout(() => {
           void refresh(false).finally(tick);
         }, REFRESH_ON_FOCUS_INTERVAL_MS);
       };
       tick();
       return () => {
+        active = false;
         if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
       };
     }, [refresh])

@@ -20,6 +20,7 @@ import {
   getUpcomingCmsEvents,
   type CmsDinerFeedback,
 } from "@/lib/services/marketing-cms";
+import { createApiPhotoUrlResolver } from "@/lib/profile-photo-urls";
 
 /** Most diner notes attached to a single recap; keeps the payload bounded. */
 const MAX_RECAP_DINER_NOTES = 10;
@@ -332,6 +333,8 @@ export async function GET(request: Request) {
   };
 
   const items: FeedItem[] = [];
+  // Volunteers recur across items; hash each one's inline photo once.
+  const photoUrl = createApiPhotoUrlResolver();
 
   // Filter announcements to those targeting this user (admins see them all)
   const friendIdSet = new Set(friendIds);
@@ -413,7 +416,7 @@ export async function GET(request: Request) {
       imageUrl: ann.imageUrl ?? undefined,
       timestamp: ann.createdAt.toISOString(),
       author: authorName,
-      authorPhotoUrl: ann.author.profilePhotoUrl ?? undefined,
+      authorPhotoUrl: photoUrl(ann.author.id, ann.author.profilePhotoUrl) ?? undefined,
       visibleAsAdmin: targetedAtMe ? undefined : true,
       likeCount: 0,
       likedByMe: false,
@@ -458,7 +461,9 @@ export async function GET(request: Request) {
       id: `achievement-${ua.id}`,
       userId: isMe ? undefined : ua.user.id,
       userName: displayName,
-      profilePhotoUrl: isMe ? undefined : (ua.user.profilePhotoUrl ?? undefined),
+      profilePhotoUrl: isMe
+        ? undefined
+        : (photoUrl(ua.user.id, ua.user.profilePhotoUrl) ?? undefined),
       achievementName: ua.achievement.name,
       achievementIcon: ua.achievement.icon,
       description: ua.achievement.description,
@@ -485,7 +490,8 @@ export async function GET(request: Request) {
       id: `friend-signup-${signup.id}`,
       userId: signup.userId,
       userName: displayName,
-      profilePhotoUrl: signup.user.profilePhotoUrl ?? undefined,
+      profilePhotoUrl:
+        photoUrl(signup.user.id, signup.user.profilePhotoUrl) ?? undefined,
       shiftId: signup.shift.id,
       shiftTypeName: signup.shift.shiftType.name,
       shiftDate: signup.shift.start.toISOString(),
@@ -909,7 +915,7 @@ export async function GET(request: Request) {
       existing.push({
         id: like.user.id,
         name: like.user.firstName ?? like.user.name ?? "Volunteer",
-        profilePhotoUrl: like.user.profilePhotoUrl ?? undefined,
+        profilePhotoUrl: photoUrl(like.user.id, like.user.profilePhotoUrl) ?? undefined,
       });
       recentLikersMap.set(like.feedItemId, existing);
     }

@@ -21,6 +21,7 @@ import { getEmailService } from "@/lib/email-service";
 import { captureFunnelEvent, FunnelEvent } from "@/lib/funnel";
 import { z } from "zod";
 import { sanitizeAnnouncementOptOuts } from "@/lib/announcement-categories";
+import { apiPhotoUrl, createApiPhotoUrlResolver } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/profile
@@ -216,12 +217,13 @@ export async function GET(request: Request) {
       string,
       Array<{ id: string; name: string; profilePhotoUrl?: string }>
     >();
+    const photoUrl = createApiPhotoUrlResolver();
     for (const fu of friendUnlocks) {
       const list = friendsByAchievement.get(fu.achievementId) ?? [];
       list.push({
         id: fu.user.id,
         name: fu.user.name ?? fu.user.firstName ?? "Volunteer",
-        profilePhotoUrl: fu.user.profilePhotoUrl ?? undefined,
+        profilePhotoUrl: photoUrl(fu.user.id, fu.user.profilePhotoUrl) ?? undefined,
       });
       friendsByAchievement.set(fu.achievementId, list);
     }
@@ -316,7 +318,7 @@ export async function GET(request: Request) {
         lastName: user.lastName,
         phone: user.phone,
         pronouns: user.pronouns,
-        image: user.profilePhotoUrl,
+        image: apiPhotoUrl(user.id, user.profilePhotoUrl),
         role: user.role,
         volunteerGrade,
         memberSince: user.createdAt.toISOString(),
