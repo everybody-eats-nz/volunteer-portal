@@ -4,7 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import AppleProvider from "next-auth/providers/apple";
 import {
-  generateAppleClientSecret,
+  createAppleClientSecretSource,
   getAppleWebConfig,
 } from "@/lib/apple-auth";
 // Facebook login is temporarily disabled — the integration has been broken
@@ -73,11 +73,17 @@ type SessionUserWithProfile = {
 
 // Only offered where the Apple Developer credentials are configured.
 const appleConfig = getAppleWebConfig();
+const getAppleSecret = appleConfig
+  ? createAppleClientSecretSource(appleConfig)
+  : () => "";
 
 // Apple returns to us with a cross-site form POST (response_mode=form_post),
 // and browsers don't send SameSite=Lax cookies on those, so the PKCE verifier
 // cookie would be missing and the callback would fail. It has to be
-// SameSite=None, which in turn requires Secure (https only).
+// SameSite=None, which in turn requires Secure (https only). The callbackUrl
+// cookie needs the same, or people land on the home page instead of the page
+// they started from. Apple's flow only uses PKCE (no state or nonce), so no
+// other cookie is read on the callback.
 const useSecureCookies = (process.env.NEXTAUTH_URL ?? "").startsWith("https://");
 const appleCookies: NextAuthOptions["cookies"] =
   appleConfig && useSecureCookies
@@ -90,6 +96,15 @@ const appleCookies: NextAuthOptions["cookies"] =
             path: "/",
             secure: true,
             maxAge: 60 * 15,
+          },
+        },
+        callbackUrl: {
+          name: "__Secure-next-auth.callback-url",
+          options: {
+            httpOnly: true,
+            sameSite: "none",
+            path: "/",
+            secure: true,
           },
         },
       }
@@ -122,7 +137,11 @@ export const authOptions: NextAuthOptions = {
       ? [
           AppleProvider({
             clientId: appleConfig.clientId,
-            clientSecret: generateAppleClientSecret(appleConfig),
+            // NextAuth merges provider options on every request, so this
+            // getter keeps the secret fresh in a long-running process.
+            get clientSecret() {
+              return getAppleSecret();
+            },
           }),
         ]
       : []),

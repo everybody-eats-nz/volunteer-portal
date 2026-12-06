@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { generateKeyPairSync, verify } from "node:crypto";
-import { generateAppleClientSecret, getAppleWebConfig } from "./apple-auth";
+import {
+  createAppleClientSecretSource,
+  generateAppleClientSecret,
+  getAppleWebConfig,
+} from "./apple-auth";
 
 const { privateKey, publicKey } = generateKeyPairSync("ec", {
   namedCurve: "P-256",
@@ -68,5 +72,25 @@ describe("generateAppleClientSecret", () => {
         signature
       )
     ).toBe(true);
+  });
+});
+
+describe("createAppleClientSecretSource", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const start = new Date("2026-12-07T00:00:00Z").getTime();
+
+  it("reuses the secret while it is fresh and replaces it once old", () => {
+    let t = start;
+    const get = createAppleClientSecretSource(config, () => new Date(t));
+    const first = get();
+    t = start + 10 * day;
+    expect(get()).toBe(first);
+    t = start + 31 * day;
+    const refreshed = get();
+    expect(refreshed).not.toBe(first);
+    const payload = JSON.parse(
+      Buffer.from(refreshed.split(".")[1], "base64url").toString()
+    );
+    expect(payload.iat).toBe(Math.floor(t / 1000));
   });
 });

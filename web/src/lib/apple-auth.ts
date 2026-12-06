@@ -15,10 +15,12 @@ import { createPrivateKey, sign } from "node:crypto";
 
 const APPLE_AUDIENCE = "https://appleid.apple.com";
 
-// Apple's hard limit is 6 months (15777000s). Stay well inside it. The secret
-// is minted when the server process starts, and deploys are far more frequent
-// than this.
+// Apple's hard limit is 6 months (15777000s). Stay well inside it.
 const SECRET_LIFETIME_SECONDS = 60 * 60 * 24 * 150;
+
+// A cached secret is replaced once it is this old, so a process that runs for
+// months never presents an expired one.
+const SECRET_REFRESH_SECONDS = 60 * 60 * 24 * 30;
 
 export interface AppleWebConfig {
   /** Services ID (not the app bundle ID) */
@@ -78,4 +80,27 @@ export function generateAppleClientSecret(
   });
 
   return `${signingInput}.${base64url(signature)}`;
+}
+
+/**
+ * Returns a client secret that is always well inside its lifetime, signing a
+ * fresh one when the cached one is old. Call it per request (see the getter in
+ * auth-options.ts) rather than once at startup.
+ */
+export function createAppleClientSecretSource(
+  config: AppleWebConfig,
+  now: () => Date = () => new Date()
+): () => string {
+  let cached: { secret: string; issuedAt: number } | null = null;
+  return () => {
+    const current = now();
+    const nowSeconds = Math.floor(current.getTime() / 1000);
+    if (!cached || nowSeconds - cached.issuedAt >= SECRET_REFRESH_SECONDS) {
+      cached = {
+        secret: generateAppleClientSecret(config, current),
+        issuedAt: nowSeconds,
+      };
+    }
+    return cached.secret;
+  };
 }
