@@ -1,3 +1,9 @@
+## [0.213.3] - 2026-12-06
+
+### Changes
+- fix(login): read OAuth providers per request ([#1463](https://github.com/everybody-eats-nz/volunteer-portal/pull/1463)) by @malinmalliyawadu
+
+
 ## [0.213.2] - 2026-12-06
 
 ### Changes
