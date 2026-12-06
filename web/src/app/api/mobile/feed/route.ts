@@ -416,7 +416,8 @@ export async function GET(request: Request) {
       imageUrl: ann.imageUrl ?? undefined,
       timestamp: ann.createdAt.toISOString(),
       author: authorName,
-      authorPhotoUrl: photoUrl(ann.author.id, ann.author.profilePhotoUrl) ?? undefined,
+      authorPhotoUrl:
+        photoUrl(ann.author.id, ann.author.profilePhotoUrl) ?? undefined,
       visibleAsAdmin: targetedAtMe ? undefined : true,
       likeCount: 0,
       likedByMe: false,
@@ -915,7 +916,8 @@ export async function GET(request: Request) {
       existing.push({
         id: like.user.id,
         name: like.user.firstName ?? like.user.name ?? "Volunteer",
-        profilePhotoUrl: photoUrl(like.user.id, like.user.profilePhotoUrl) ?? undefined,
+        profilePhotoUrl:
+          photoUrl(like.user.id, like.user.profilePhotoUrl) ?? undefined,
       });
       recentLikersMap.set(like.feedItemId, existing);
     }

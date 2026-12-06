@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireMobileUser } from "@/lib/mobile-auth";
 import { getRecommendedFriendsForUser } from "@/lib/friends-data";
+import { createApiPhotoUrlResolver } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/friends/recommended
@@ -32,5 +33,11 @@ export async function GET(request: Request) {
     user.email
   );
 
-  return NextResponse.json({ recommendedFriends });
+  const photoUrl = createApiPhotoUrlResolver();
+  return NextResponse.json({
+    recommendedFriends: recommendedFriends.map((friend) => ({
+      ...friend,
+      profilePhotoUrl: photoUrl(friend.id, friend.profilePhotoUrl),
+    })),
+  });
 }

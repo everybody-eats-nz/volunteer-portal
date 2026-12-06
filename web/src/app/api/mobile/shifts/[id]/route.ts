@@ -180,7 +180,9 @@ export async function GET(
     return {
       id: visible ? s.user.id : s.id,
       name: isSelf ? "You" : visible ? displayName : "Volunteer",
-      profilePhotoUrl: visible ? apiPhotoUrl(s.user.id, s.user.profilePhotoUrl) : null,
+      profilePhotoUrl: visible
+        ? apiPhotoUrl(s.user.id, s.user.profilePhotoUrl)
+        : null,
       isFriend: visible && friendIds.has(s.user.id),
       status: s.status === "REGULAR_PENDING" ? "PENDING" : s.status,
     };

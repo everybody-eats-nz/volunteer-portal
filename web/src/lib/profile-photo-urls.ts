@@ -37,6 +37,10 @@ const SERVABLE_TYPES = new Set([
   "image/avif",
 ]);
 
+/**
+ * Stored inline (any `data:` URI). Says nothing about whether it is a
+ * servable image: {@link decodeInlinePhoto} is the strict check.
+ */
 export function isInlinePhoto(url: string | null | undefined): url is string {
   return typeof url === "string" && url.startsWith("data:");
 }

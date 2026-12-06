@@ -48,7 +48,10 @@ export async function GET(req: Request) {
         ...t,
         volunteer: {
           ...t.volunteer,
-          profilePhotoUrl: apiPhotoUrl(t.volunteer.id, t.volunteer.profilePhotoUrl),
+          profilePhotoUrl: apiPhotoUrl(
+            t.volunteer.id,
+            t.volunteer.profilePhotoUrl
+          ),
         },
       })),
     });

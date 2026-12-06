@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireMobileAdmin } from "@/lib/mobile-auth";
 import { sendMessage, MessagingError } from "@/lib/services/messaging";
+import { withSenderPhotoUrls } from "@/lib/profile-photo-urls";
 
 /**
  * POST /api/mobile/admin/messages/threads/[id]/messages
@@ -37,7 +38,8 @@ export async function POST(
       senderRole: "ADMIN",
       body,
     });
-    return NextResponse.json({ message });
+    const [withPhotoUrl] = withSenderPhotoUrls([message]);
+    return NextResponse.json({ message: withPhotoUrl });
   } catch (err) {
     if (err instanceof MessagingError) {
       const code =

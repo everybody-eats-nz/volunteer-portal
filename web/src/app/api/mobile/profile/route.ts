@@ -21,7 +21,10 @@ import { getEmailService } from "@/lib/email-service";
 import { captureFunnelEvent, FunnelEvent } from "@/lib/funnel";
 import { z } from "zod";
 import { sanitizeAnnouncementOptOuts } from "@/lib/announcement-categories";
-import { apiPhotoUrl, createApiPhotoUrlResolver } from "@/lib/profile-photo-urls";
+import {
+  apiPhotoUrl,
+  createApiPhotoUrlResolver,
+} from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/profile
@@ -223,7 +226,8 @@ export async function GET(request: Request) {
       list.push({
         id: fu.user.id,
         name: fu.user.name ?? fu.user.firstName ?? "Volunteer",
-        profilePhotoUrl: photoUrl(fu.user.id, fu.user.profilePhotoUrl) ?? undefined,
+        profilePhotoUrl:
+          photoUrl(fu.user.id, fu.user.profilePhotoUrl) ?? undefined,
       });
       friendsByAchievement.set(fu.achievementId, list);
     }

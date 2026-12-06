@@ -204,7 +204,8 @@ export async function GET(request: Request) {
       return {
         id: friend.id,
         name: displayName,
-        profilePhotoUrl: apiPhotoUrl(friend.id, friend.profilePhotoUrl) ?? undefined,
+        profilePhotoUrl:
+          apiPhotoUrl(friend.id, friend.profilePhotoUrl) ?? undefined,
         grade,
         shiftsTogether: shiftsTogetherMap.get(friend.id) ?? 0,
         mutualFriends: mutualFriendsMap.get(friend.id) ?? 0,

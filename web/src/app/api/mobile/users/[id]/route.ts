@@ -519,7 +519,8 @@ export async function GET(
       id: target.id,
       name: displayName,
       firstName: target.firstName ?? target.name?.split(" ")[0] ?? "Volunteer",
-      profilePhotoUrl: apiPhotoUrl(target.id, target.profilePhotoUrl) ?? undefined,
+      profilePhotoUrl:
+        apiPhotoUrl(target.id, target.profilePhotoUrl) ?? undefined,
       grade,
       totalShifts,
       hoursVolunteered: displayHours(hoursResult[0].hours),
