@@ -342,25 +342,21 @@
   .dot-progress { animation: none; width: 100%; }
 }
 
-/* Marquee track (CSS-only, pauses on hover) */
-.marquee-track {
-  display: flex;
-  align-items: center;
-  gap: 3rem;
-  white-space: nowrap;
-  width: max-content;
-  animation: marquee 35s linear infinite;
+/* Hero photo rows: a slow sideways drift that loops seamlessly (each row
+   holds its tiles twice, so -50% lands exactly on the start). */
+.mosaic-row {
+  animation: mosaic-slide var(--mosaic-dur, 260s) linear infinite;
   will-change: transform;
 }
-.marquee-track:hover {
+.mosaic:hover .mosaic-row {
   animation-play-state: paused;
 }
-@keyframes marquee {
+@keyframes mosaic-slide {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .marquee-track { animation: none; }
+  .mosaic-row { animation: none; }
 }
 
 /* Disable animations during e2e tests */
