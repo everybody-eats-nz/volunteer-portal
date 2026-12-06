@@ -1,3 +1,9 @@
+## [0.212.0] - 2026-12-06
+
+### Changes
+- feat(home): redesign landing page around an open seat at the table ([#1460](https://github.com/everybody-eats-nz/volunteer-portal/pull/1460)) by @malinmalliyawadu
+
+
 ## [0.211.2] - 2026-12-04
 
 ### Changes
