@@ -1,3 +1,9 @@
+## [0.213.6] - 2026-12-06
+
+### Changes
+- chore(deps): bump cross-spawn from 7.0.6 to 7.1.2 in /web ([#1465](https://github.com/everybody-eats-nz/volunteer-portal/pull/1465)) by @dependabot[bot]
+
+
 ## [0.213.5] - 2026-12-06
 
 ### Changes
