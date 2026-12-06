@@ -1,3 +1,9 @@
+## [0.213.4] - 2026-12-06
+
+### Changes
+- fix(mobile): stop shipping base64 profile photos in mobile API payloads ([#1466](https://github.com/everybody-eats-nz/volunteer-portal/pull/1466)) by @malinmalliyawadu
+
+
 ## [0.213.3] - 2026-12-06
 
 ### Changes
