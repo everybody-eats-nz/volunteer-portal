@@ -1,3 +1,9 @@
+## [0.213.2] - 2026-12-06
+
+### Changes
+- chore(deps): bump @radix-ui/react-checkbox from 1.3.11 to 1.4.1 in /web ([#1449](https://github.com/everybody-eats-nz/volunteer-portal/pull/1449)) by @dependabot[bot]
+
+
 ## [0.213.1] - 2026-12-06
 
 ### Changes
