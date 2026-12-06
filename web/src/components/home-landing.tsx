@@ -3,11 +3,8 @@ import Image from "next/image";
 import {
   HomePageWrapper,
   HeroContent,
-  FeatureCard,
-  FeatureGrid,
 } from "@/components/home-animated";
-import { HeroImageCycler } from "@/components/hero-image-cycler";
-import { HERO_IMAGES } from "@/components/hero-images";
+import { HomeMosaic } from "@/components/home-mosaic";
 import { getHomeStats } from "@/lib/home-stats";
 import { APP_STORE_URL, GOOGLE_PLAY_URL } from "@/lib/app-links";
 // Static imports → Next fingerprints each file with a content hash in its URL,
@@ -16,31 +13,15 @@ import appHomeScreen from "@/assets/app-home-screen.png";
 import communityDining from "@/assets/photos/community-dining.webp";
 import platingUp from "@/assets/photos/plating-up.webp";
 import kohaTin from "@/assets/photos/koha-tin.webp";
+import wellingtonServing from "@/assets/photos/wellington-serving.webp";
 import { Sparkle } from "@/components/sparkle";
 
 /* Pill buttons — shared brand system with the marketing site
    (marketing-cms STYLEGUIDE.md: btn-primary / btn-accent / btn-ghost). */
 const pill =
   "inline-flex items-center justify-center rounded-full px-7 py-3.5 text-sm font-medium transition-all duration-200";
-const pillPrimary = `${pill} bg-forest-500 text-cream-50 hover:bg-forest-600 motion-safe:hover:-translate-y-0.5 hover:shadow-lg motion-safe:active:translate-y-0`;
+const pillPrimary = `${pill} bg-forest-500 text-cream-50 hover:bg-forest-600 dark:bg-cream-50 dark:text-forest-700 dark:hover:bg-cream-200 motion-safe:hover:-translate-y-0.5 hover:shadow-lg motion-safe:active:translate-y-0`;
 const pillGhost = `${pill} border border-forest-500/30 text-forest-700 hover:bg-forest-700 hover:text-cream-50 hover:border-forest-700 dark:border-cream-50/30 dark:text-cream-50 dark:hover:bg-cream-50 dark:hover:text-forest-700`;
-const pillGhostOnSun = `${pill} border border-forest-700/30 text-forest-700 hover:bg-forest-700 hover:text-cream-50 hover:border-forest-700`;
-
-const eyebrowLight = "eyebrow text-forest-500/85 dark:text-cream-50/60";
-
-/** Sun-yellow pill underline behind a single keyword — the marketing site's
-    signature hero treatment. */
-function Highlight({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="relative inline-block">
-      {children}
-      <span
-        className="absolute -bottom-1 sm:-bottom-2 left-0 right-0 h-2 sm:h-3 bg-sun-200 -z-10 rounded-full dark:bg-sun-200/70"
-        aria-hidden
-      />
-    </span>
-  );
-}
 
 function AppStoreBadge({ className }: { className?: string }) {
   return (
@@ -106,28 +87,34 @@ function PhoneMock() {
 
 const FEATURES = [
   {
-    number: "01",
     title: "Community Impact",
     copy: "Join hundreds of volunteers making a real difference in our communities across New Zealand.",
     testId: "feature-community-impact",
-    image: communityDining,
-    imageAlt: "Diners sharing kai outside the Everybody Eats restaurant",
   },
   {
-    number: "02",
     title: "Flexible Scheduling",
     copy: "Choose shifts that fit your schedule. From prep work to service, find opportunities that work for you.",
     testId: "feature-flexible-scheduling",
-    image: platingUp,
-    imageAlt: "A volunteer plating up dishes during dinner service",
   },
   {
-    number: "03",
     title: "Meaningful Work",
     copy: "Help fight food waste and food insecurity while building connections in your local community.",
     testId: "feature-meaningful-work",
+  },
+] as const;
+
+const CTA_PHOTOS = [
+  {
+    image: wellingtonServing,
+    alt: "A volunteer serving a plated dessert over the kitchen pass",
+  },
+  {
     image: kohaTin,
-    imageAlt: "A koha tin thanking diners for their pay-what-you-can support",
+    alt: "A koha tin thanking diners for their pay-what-you-can support",
+  },
+  {
+    image: platingUp,
+    alt: "A volunteer plating up dishes during dinner service",
   },
 ] as const;
 
@@ -141,111 +128,85 @@ const nf = new Intl.NumberFormat("en-NZ");
 export async function HomeLanding() {
   const stats = await getHomeStats();
 
-  const marqueeItems = [
-    "Kia ora — join the whānau",
-    `${nf.format(stats.openShiftsCount)} shifts open right now`,
-    "Rescued kai, restaurant quality",
-    "Pay what you can",
-    "Manaakitanga in action",
-  ];
-
   return (
     <HomePageWrapper data-testid="home-page">
-      {/* ============ Hero ============ */}
+      {/* ============ Hero: the open seat ============ */}
       <section
-        className="grain relative overflow-hidden pb-16 pt-10 sm:pb-24 sm:pt-16"
+        className="relative px-2.5 pb-14 pt-2 sm:px-4 sm:pb-20 lg:px-6"
         data-testid="hero-section"
       >
-        <div className="mx-auto grid max-w-[88rem] items-end gap-10 px-5 sm:px-8 lg:grid-cols-12 lg:gap-12 lg:px-12">
-          <HeroContent className="relative z-10 lg:col-span-7">
-            <p className={`${eyebrowLight} mb-6`}>
-              Everybody Eats · Volunteer portal
-            </p>
-            <h1
-              className="display text-5xl leading-[0.98] tracking-tight text-forest-700 sm:text-6xl lg:text-7xl dark:text-cream-50"
-              data-testid="hero-title"
-            >
-              Make a <em>difference</em>, one{" "}
-              <span className="block">
-                <Highlight>shift</Highlight> at a time
+        <div className="relative mx-auto max-w-[96rem]">
+          <div className="h-72 sm:h-96 lg:h-[40rem]">
+            <HomeMosaic />
+          </div>
+          <HeroContent className="relative z-10 mx-3 -mt-14 sm:mx-8 sm:-mt-20 lg:absolute lg:bottom-12 lg:left-12 lg:mx-0 lg:mt-0 lg:w-[min(46rem,58%)]">
+            <div className="relative rounded-[2rem] bg-cream-50 px-6 pb-8 pt-9 shadow-[0_30px_60px_-30px_rgba(14,42,28,0.45)] sm:rounded-[2.5rem] sm:px-12 sm:pb-12 sm:pt-12 dark:bg-forest-700">
+              {/* A place card, propped on the table */}
+              <span aria-hidden className="absolute -top-4 right-6 inline-block -rotate-3 rounded-xl bg-sun-200 px-4 py-2 font-accent text-sm font-medium text-forest-700 shadow-sm sm:right-12">
+                Reserved for you
               </span>
-            </h1>
-            <p
-              className="mt-8 max-w-2xl text-lg leading-relaxed text-forest-700/85 sm:text-xl dark:text-cream-50/85"
-              data-testid="hero-description"
-            >
-              Everybody Eats is an innovative, charitable restaurant,
-              transforming rescued food into quality 3-course meals on a
-              pay-what-you-can basis. Join us and be part of reducing food
-              waste, food insecurity and social isolation in Aotearoa.
-            </p>
-            <div
-              className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center"
-              data-testid="hero-actions"
-            >
-              <Link
-                href="/shifts"
-                className={`${pillPrimary} group gap-2 text-base`}
-                data-testid="hero-browse-shifts-button"
+              <h1
+                className="display text-5xl leading-[0.98] tracking-tight text-forest-700 sm:text-6xl lg:text-7xl dark:text-cream-50"
+                data-testid="hero-title"
               >
-                <span>Browse volunteer shifts</span>
-                <svg
-                  className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-1"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden
+                There&apos;s a <em>seat</em> with your name on it
+              </h1>
+              <p
+                className="mt-6 max-w-xl text-lg leading-relaxed text-forest-700/85 dark:text-cream-50/85"
+                data-testid="hero-description"
+              >
+                Everybody Eats is an innovative, charitable restaurant turning
+                rescued food into 3-course meals, pay what you can. Come and
+                help us set the table.
+              </p>
+              <div
+                className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center"
+                data-testid="hero-actions"
+              >
+                <Link
+                  href="/shifts"
+                  className={`${pillPrimary} group gap-2 text-base`}
+                  data-testid="hero-browse-shifts-button"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M13 7l5 5m0 0l-5 5m5-5H6"
-                  />
-                </svg>
-              </Link>
-              <Link
-                href="/register"
-                className={pillGhost}
-                data-testid="hero-join-volunteer-button"
-              >
-                Join as volunteer
-              </Link>
-            </div>
-          </HeroContent>
-
-          <HeroContent className="relative hidden md:block lg:col-span-5">
-            <div className="group relative aspect-[4/5] overflow-hidden rounded-[3rem] shadow-2xl">
-              <HeroImageCycler images={HERO_IMAGES} />
+                  <span>Browse volunteer shifts</span>
+                  <svg
+                    className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-1"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    aria-hidden
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M13 7l5 5m0 0l-5 5m5-5H6"
+                    />
+                  </svg>
+                </Link>
+                <Link
+                  href="/register"
+                  className={pillGhost}
+                  data-testid="hero-join-volunteer-button"
+                >
+                  Join as volunteer
+                </Link>
+              </div>
+              {stats.openSpots > 0 && (
+                <p
+                  className="mt-6 inline-flex rounded-full bg-sun-200 px-4 py-2 text-sm font-semibold text-forest-700 tabular-nums"
+                  data-testid="hero-open-spots"
+                >
+                  {nf.format(stats.openSpots)} open{" "}
+                  {stats.openSpots === 1 ? "spot" : "spots"} across{" "}
+                  {nf.format(stats.openShiftsCount)}{" "}
+                  {stats.openShiftsCount === 1 ? "shift" : "shifts"}
+                </p>
+              )}
             </div>
           </HeroContent>
         </div>
       </section>
-
-      {/* ============ Marquee strip ============ */}
-      <div
-        className="grain overflow-hidden border-y border-forest-700/20 bg-forest-500 py-4 text-cream-50"
-        data-testid="home-marquee"
-      >
-        <div className="marquee-track">
-          {[0, 1].map((dup) => (
-            <div
-              key={dup}
-              className="flex items-center gap-12"
-              aria-hidden={dup === 1}
-            >
-              {marqueeItems.map((item) => (
-                <span key={item} className="flex items-center gap-12">
-                  <span className="display text-lg sm:text-xl">
-                    {item}
-                  </span>
-                  <Sparkle className="h-5 w-5 shrink-0 text-sun-300 sm:h-6 sm:w-6" />
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
 
       {/* ============ Impact stats ============ */}
       <section
@@ -253,20 +214,17 @@ export async function HomeLanding() {
         data-testid="stats-section"
       >
         <div className="mb-12">
-          <p className={`${eyebrowLight} mb-4`}>
-            Our impact so far
-          </p>
           <h2 className="display text-4xl tracking-tight text-forest-700 sm:text-6xl dark:text-cream-50">
             The <em>mahi</em>, in numbers
           </h2>
         </div>
-        <div className="grid gap-px overflow-hidden rounded-3xl bg-forest-500/15 ring-1 ring-forest-500/15 sm:grid-cols-3 dark:bg-cream-50/15 dark:ring-cream-50/15">
+        <div className="grid divide-y divide-forest-500/15 rounded-[2rem] bg-cream-100 shadow-[0_30px_60px_-30px_rgba(14,42,28,0.35)] sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:rounded-[2.5rem] dark:divide-cream-50/15 dark:bg-forest-700">
           {[
             { value: stats.volunteers, label: "Volunteers strong" },
             { value: stats.mealsServed, label: "Meals served" },
             { value: stats.hoursLogged, label: "Hours of mahi" },
           ].map((s) => (
-            <div key={s.label} className="bg-background px-8 py-10 sm:py-14">
+            <div key={s.label} className="px-8 py-10 sm:px-10 sm:py-14">
               <div className="display text-5xl tracking-tight text-forest-700 tabular-nums sm:text-6xl lg:text-7xl dark:text-cream-50">
                 {nf.format(s.value)}
               </div>
@@ -283,45 +241,34 @@ export async function HomeLanding() {
         className="mx-auto max-w-[88rem] px-5 pb-20 sm:px-8 sm:pb-24 lg:px-12"
         data-testid="features-section"
       >
-        <div className="mb-12">
-          <p className={`${eyebrowLight} mb-4`}>
-            Why volunteer
-          </p>
-          <h2 className="display max-w-3xl text-4xl tracking-tight text-forest-700 sm:text-6xl dark:text-cream-50">
-            Good kai, good <em>company</em>
-          </h2>
+        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-16">
+          <div className="relative aspect-[3/2] overflow-hidden rounded-[2rem] sm:rounded-[3rem] lg:col-span-7">
+            <Image
+              src={communityDining}
+              alt="Diners sharing kai outside the Everybody Eats restaurant"
+              fill
+              sizes="(max-width: 1024px) 100vw, 58vw"
+              className="object-cover"
+            />
+          </div>
+          <div className="lg:col-span-5">
+            <h2 className="display text-4xl tracking-tight text-forest-700 sm:text-5xl dark:text-cream-50">
+              Good kai, good <em>company</em>
+            </h2>
+            <div className="mt-10 space-y-8">
+              {FEATURES.map((f) => (
+                <div key={f.testId} data-testid={f.testId}>
+                  <h3 className="display display-medium text-2xl tracking-tight text-forest-700 dark:text-cream-50">
+                    {f.title}
+                  </h3>
+                  <p className="mt-2 max-w-md leading-relaxed text-forest-700/80 dark:text-cream-50/75">
+                    {f.copy}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-        <FeatureGrid className="grid gap-6 md:grid-cols-3">
-          {FEATURES.map((f, i) => (
-            <FeatureCard
-              key={f.testId}
-              delay={0.15 + i * 0.1}
-              className="grain relative overflow-hidden rounded-[2rem] border border-forest-500/10 bg-cream-100 dark:border-cream-50/10 dark:bg-forest-800/60"
-              data-testid={f.testId}
-            >
-              <div className="relative aspect-[3/2] overflow-hidden">
-                <Image
-                  src={f.image}
-                  alt={f.imageAlt}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 33vw"
-                  className="object-cover"
-                />
-              </div>
-              <div className="p-8 sm:p-10">
-                <p className="font-mono text-xs tracking-[0.2em] text-forest-500/85 dark:text-cream-50/50">
-                  {f.number}
-                </p>
-                <h3 className="display display-medium mt-6 text-2xl tracking-tight text-forest-700 sm:text-3xl dark:text-cream-50">
-                  {f.title}
-                </h3>
-                <p className="mt-4 leading-relaxed text-forest-700/80 dark:text-cream-50/75">
-                  {f.copy}
-                </p>
-              </div>
-            </FeatureCard>
-          ))}
-        </FeatureGrid>
       </section>
 
       {/* ============ Mobile app ============ */}
@@ -346,9 +293,6 @@ export async function HomeLanding() {
           />
           <div className="relative grid items-center gap-12 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <p className="eyebrow mb-6 text-sun-200/90">
-                New · iOS &amp; Android
-              </p>
               <h2
                 className="display text-4xl tracking-tight sm:text-6xl"
                 data-testid="app-section-title"
@@ -392,31 +336,40 @@ export async function HomeLanding() {
         className="mx-auto max-w-[88rem] px-5 pb-24 sm:px-8 sm:pb-32 lg:px-12"
         data-testid="cta-section"
       >
-        <div
-          className="grain relative overflow-hidden rounded-[3rem] bg-sun-200 px-8 py-16 text-center text-forest-700 sm:px-16 sm:py-20 dark:bg-sun-200/90"
-          data-testid="final-cta-section"
-        >
-          <Image
-            src="/patterns/kawakawa.avif"
-            alt=""
-            width={416}
-            height={153}
-            aria-hidden
-            className="pointer-events-none absolute -left-10 -top-6 w-72 opacity-25 mix-blend-multiply sm:w-96"
-          />
-          <div className="relative mx-auto max-w-2xl">
+        <div data-testid="final-cta-section">
+          <div className="grid h-44 grid-cols-2 gap-2.5 sm:h-72 sm:grid-cols-3 lg:gap-3">
+            {CTA_PHOTOS.map((t, i) => (
+              <div
+                key={t.alt}
+                className={`relative overflow-hidden rounded-[1.5rem] sm:rounded-[2rem] ${i === 2 ? "hidden sm:block" : ""}`}
+              >
+                <Image
+                  src={t.image}
+                  alt={t.alt}
+                  fill
+                  sizes="(max-width: 640px) 50vw, 33vw"
+                  className="object-cover"
+                  style={{ objectPosition: "center 30%" }}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="relative z-10 mx-3 -mt-12 rounded-[2rem] bg-cream-100 px-6 pb-10 pt-12 text-center shadow-[0_30px_60px_-30px_rgba(14,42,28,0.45)] sm:mx-auto sm:-mt-24 sm:max-w-3xl sm:rounded-[2.5rem] sm:px-12 sm:pb-14 sm:pt-14 dark:bg-forest-700">
+            <span aria-hidden className="absolute -top-4 left-1/2 inline-block -translate-x-1/2 rotate-2 rounded-xl bg-sun-200 px-4 py-2 font-accent text-sm font-medium text-forest-700 shadow-sm">
+              Still open
+            </span>
             <h2
-              className="display text-4xl tracking-tight sm:text-6xl"
+              className="display text-4xl tracking-tight text-forest-700 sm:text-5xl dark:text-cream-50"
               data-testid="final-cta-title"
             >
               Ready to Make a <em>Difference</em>?
             </h2>
-            <p className="mt-6 text-lg leading-relaxed text-forest-700/85">
+            <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-forest-700/85 dark:text-cream-50/85">
               Every volunteer hour contributes to stronger, more connected
               communities. Join us in our mission to ensure everybody eats.
             </p>
             <div
-              className="mt-10 flex flex-col justify-center gap-3 sm:flex-row"
+              className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"
               data-testid="final-cta-buttons"
             >
               <Link
@@ -428,7 +381,7 @@ export async function HomeLanding() {
               </Link>
               <Link
                 href="/login"
-                className={pillGhostOnSun}
+                className={pillGhost}
                 data-testid="final-sign-in-button"
               >
                 Sign in

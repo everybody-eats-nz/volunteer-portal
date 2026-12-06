@@ -25,7 +25,7 @@ test.describe("Home Page", () => {
       const heroTitle = page.getByTestId("hero-title");
       await expect(heroTitle).toBeVisible();
       await expect(heroTitle).toContainText(
-        "Make a difference, one shift at a time"
+        "There's a seat with your name on it"
       );
 
       // Check hero description
@@ -235,9 +235,20 @@ test.describe("Home Page", () => {
       const ctaSection = page.getByTestId("cta-section");
       await expect(ctaSection).toBeVisible();
 
-      // Hero image should be hidden on mobile
-      const heroImage = page.getByTestId("hero-image");
-      await expect(heroImage).not.toBeVisible();
+      // The scrolling photo rows stay on mobile
+      const heroMosaic = page.getByTestId("hero-mosaic");
+      await expect(heroMosaic).toBeVisible();
+    });
+
+    test("should stop the photo drift when reduced motion is requested", async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/");
+      await page.waitForLoadState("load");
+
+      const row = page.locator(".mosaic-row").first();
+      await expect(row).toHaveCSS("animation-name", "none");
     });
 
     test("should have proper accessibility attributes", async ({ page }) => {
