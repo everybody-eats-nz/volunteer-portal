@@ -20,7 +20,7 @@ import { Sparkle } from "@/components/sparkle";
    (marketing-cms STYLEGUIDE.md: btn-primary / btn-accent / btn-ghost). */
 const pill =
   "inline-flex items-center justify-center rounded-full px-7 py-3.5 text-sm font-medium transition-all duration-200";
-const pillPrimary = `${pill} bg-forest-500 text-cream-50 hover:bg-forest-600 motion-safe:hover:-translate-y-0.5 hover:shadow-lg motion-safe:active:translate-y-0`;
+const pillPrimary = `${pill} bg-forest-500 text-cream-50 hover:bg-forest-600 dark:bg-cream-50 dark:text-forest-700 dark:hover:bg-cream-200 motion-safe:hover:-translate-y-0.5 hover:shadow-lg motion-safe:active:translate-y-0`;
 const pillGhost = `${pill} border border-forest-500/30 text-forest-700 hover:bg-forest-700 hover:text-cream-50 hover:border-forest-700 dark:border-cream-50/30 dark:text-cream-50 dark:hover:bg-cream-50 dark:hover:text-forest-700`;
 
 function AppStoreBadge({ className }: { className?: string }) {
@@ -103,6 +103,21 @@ const FEATURES = [
   },
 ] as const;
 
+const CTA_PHOTOS = [
+  {
+    image: wellingtonServing,
+    alt: "A volunteer serving a plated dessert over the kitchen pass",
+  },
+  {
+    image: kohaTin,
+    alt: "A koha tin thanking diners for their pay-what-you-can support",
+  },
+  {
+    image: platingUp,
+    alt: "A volunteer plating up dishes during dinner service",
+  },
+] as const;
+
 const nf = new Intl.NumberFormat("en-NZ");
 
 /**
@@ -127,7 +142,7 @@ export async function HomeLanding() {
           <HeroContent className="relative z-10 mx-3 -mt-14 sm:mx-8 sm:-mt-20 lg:absolute lg:bottom-12 lg:left-12 lg:mx-0 lg:mt-0 lg:w-[min(46rem,58%)]">
             <div className="relative rounded-[2rem] bg-cream-50 px-6 pb-8 pt-9 shadow-[0_30px_60px_-30px_rgba(14,42,28,0.45)] sm:rounded-[2.5rem] sm:px-12 sm:pb-12 sm:pt-12 dark:bg-forest-700">
               {/* A place card, propped on the table */}
-              <span className="absolute -top-4 right-6 inline-block -rotate-3 rounded-xl bg-sun-200 px-4 py-2 font-accent text-sm font-medium text-forest-700 shadow-sm sm:right-12">
+              <span aria-hidden className="absolute -top-4 right-6 inline-block -rotate-3 rounded-xl bg-sun-200 px-4 py-2 font-accent text-sm font-medium text-forest-700 shadow-sm sm:right-12">
                 Reserved for you
               </span>
               <h1
@@ -323,11 +338,7 @@ export async function HomeLanding() {
       >
         <div data-testid="final-cta-section">
           <div className="grid h-44 grid-cols-2 gap-2.5 sm:h-72 sm:grid-cols-3 lg:gap-3">
-            {[
-              { image: wellingtonServing, alt: "A volunteer serving a plated dessert over the kitchen pass" },
-              { image: kohaTin, alt: "A koha tin thanking diners for their pay-what-you-can support" },
-              { image: platingUp, alt: "A volunteer plating up dishes during dinner service" },
-            ].map((t, i) => (
+            {CTA_PHOTOS.map((t, i) => (
               <div
                 key={t.alt}
                 className={`relative overflow-hidden rounded-[1.5rem] sm:rounded-[2rem] ${i === 2 ? "hidden sm:block" : ""}`}
@@ -344,7 +355,7 @@ export async function HomeLanding() {
             ))}
           </div>
           <div className="relative z-10 mx-3 -mt-12 rounded-[2rem] bg-cream-100 px-6 pb-10 pt-12 text-center shadow-[0_30px_60px_-30px_rgba(14,42,28,0.45)] sm:mx-auto sm:-mt-24 sm:max-w-3xl sm:rounded-[2.5rem] sm:px-12 sm:pb-14 sm:pt-14 dark:bg-forest-700">
-            <span className="absolute -top-4 left-1/2 inline-block -translate-x-1/2 rotate-2 rounded-xl bg-sun-200 px-4 py-2 font-accent text-sm font-medium text-forest-700 shadow-sm">
+            <span aria-hidden className="absolute -top-4 left-1/2 inline-block -translate-x-1/2 rotate-2 rounded-xl bg-sun-200 px-4 py-2 font-accent text-sm font-medium text-forest-700 shadow-sm">
               Still open
             </span>
             <h2

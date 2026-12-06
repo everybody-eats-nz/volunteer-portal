@@ -99,9 +99,11 @@ export function HomeMosaic() {
                     src={photo.image}
                     alt={copy === 1 ? "" : photo.alt}
                     fill
-                    priority={copy === 0 && i < 2}
-                    loading="eager"
-                    sizes="(max-width: 1024px) 30vw, 20vw"
+                    // Only the first three tiles of each row are on screen at
+                    // load; the rest (and the whole second copy) stay lazy.
+                    priority={copy === 0 && i < 3}
+                    // Tile width follows row height (aspect 4/5), not the viewport.
+                    sizes="(max-width: 1024px) 120px, 256px"
                     className="object-cover"
                     style={{ objectPosition: "center 30%" }}
                     data-testid={r === 0 && copy === 0 && i === 0 ? "hero-image" : undefined}

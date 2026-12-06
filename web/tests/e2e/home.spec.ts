@@ -240,6 +240,17 @@ test.describe("Home Page", () => {
       await expect(heroMosaic).toBeVisible();
     });
 
+    test("should stop the photo drift when reduced motion is requested", async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto("/");
+      await page.waitForLoadState("load");
+
+      const row = page.locator(".mosaic-row").first();
+      await expect(row).toHaveCSS("animation-name", "none");
+    });
+
     test("should have proper accessibility attributes", async ({ page }) => {
       await page.goto("/");
       await page.waitForLoadState("load");
