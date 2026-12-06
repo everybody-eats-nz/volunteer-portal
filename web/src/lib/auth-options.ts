@@ -2,6 +2,11 @@ import type { NextAuthOptions } from "next-auth";
 import type { JWT } from "next-auth/jwt";
 import Credentials from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
+import AppleProvider from "next-auth/providers/apple";
+import {
+  generateAppleClientSecret,
+  getAppleWebConfig,
+} from "@/lib/apple-auth";
 // Facebook login is temporarily disabled — the integration has been broken
 // for a while. Keep the import commented so it's a one-line re-enable once the
 // Facebook OAuth app is fixed.
@@ -66,8 +71,33 @@ type SessionUserWithProfile = {
   emailVerified?: boolean;
 };
 
+// Only offered where the Apple Developer credentials are configured.
+const appleConfig = getAppleWebConfig();
+
+// Apple returns to us with a cross-site form POST (response_mode=form_post),
+// and browsers don't send SameSite=Lax cookies on those, so the PKCE verifier
+// cookie would be missing and the callback would fail. It has to be
+// SameSite=None, which in turn requires Secure (https only).
+const useSecureCookies = (process.env.NEXTAUTH_URL ?? "").startsWith("https://");
+const appleCookies: NextAuthOptions["cookies"] =
+  appleConfig && useSecureCookies
+    ? {
+        pkceCodeVerifier: {
+          name: "__Secure-next-auth.pkce.code_verifier",
+          options: {
+            httpOnly: true,
+            sameSite: "none",
+            path: "/",
+            secure: true,
+            maxAge: 60 * 15,
+          },
+        },
+      }
+    : undefined;
+
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
+  cookies: appleCookies,
   providers: [
     // OAuth Providers
     GoogleProvider({
@@ -84,6 +114,18 @@ export const authOptions: NextAuthOptions = {
         };
       },
     }),
+    // Sign in with Apple. Apple only sends the person's name on their very
+    // first authorisation, and NextAuth doesn't pass it through, so new Apple
+    // accounts arrive without a name and complete it on the profile page,
+    // the same as any OAuth account missing details.
+    ...(appleConfig
+      ? [
+          AppleProvider({
+            clientId: appleConfig.clientId,
+            clientSecret: generateAppleClientSecret(appleConfig),
+          }),
+        ]
+      : []),
     // Facebook login disabled (broken integration). Re-enable this block and
     // the import above once the Facebook OAuth app is working again. Removing
     // it here hides "Continue with Facebook" from the login and register
