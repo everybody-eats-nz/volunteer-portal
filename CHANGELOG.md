@@ -1,3 +1,9 @@
+## [0.213.0] - 2026-12-06
+
+### Changes
+- feat(auth): add Sign in with Apple on web ([#1462](https://github.com/everybody-eats-nz/volunteer-portal/pull/1462)) by @malinmalliyawadu
+
+
 ## [0.212.1] - 2026-12-06
 
 ### Changes
