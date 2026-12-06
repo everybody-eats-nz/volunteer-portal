@@ -1,3 +1,9 @@
+## [0.213.1] - 2026-12-06
+
+### Changes
+- chore(deps): bump dompurify from 3.4.17 to 3.5.1 in /web ([#1457](https://github.com/everybody-eats-nz/volunteer-portal/pull/1457)) by @dependabot[bot]
+
+
 ## [0.213.0] - 2026-12-06
 
 ### Changes
