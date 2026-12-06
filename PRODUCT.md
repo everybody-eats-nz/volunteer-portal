@@ -20,7 +20,7 @@ Manage volunteers for a charitable, pay-what-you-can restaurant: scheduling shif
 
 ## Positioning
 
-Built for a charity restaurant whanau, not a generic rota tool. Shifts are service nights at a pay-what-you-can restaurant, and warmth, belonging and Te Reo Maori are part of the product. A neighbouring volunteer-management tool could not truthfully claim that community.
+Built for a charity restaurant whānau, not a generic rota tool. Shifts are service nights at a pay-what-you-can restaurant, and warmth, belonging and Te Reo Māori are part of the product. A neighbouring volunteer-management tool could not truthfully claim that community.
 
 ## Operating Context
 
@@ -35,11 +35,11 @@ Built for a charity restaurant whanau, not a generic rota tool. Shifts are servi
 - Shift signups with status tracking, auto-approval rules, waitlists, regular volunteers, a cap on pending applications.
 - Gamification (achievements, leaderboard), friends with privacy controls, notifications, surveys, resource hub, "Everybody Eats, Served" year-in-review video.
 - Admin analytics: meals served, koha budget, events and catering, 48-hour response report.
-- Te Reo Maori woven through copy: "Kia ora", "mahi", "whanau", "Ka pai", "Nga mihi".
+- Te Reo Māori woven through copy: "Kia ora", "mahi", "whānau", "Ka pai", "Ngā mihi".
 
 ## Brand Commitments
 
-Shared with the marketing site (everybodyeats.nz): Fraunces for headings (light weight, one italic accent word), Plus Jakarta Sans for body on web, cream paper surfaces with forest green. Te Reo Maori warmth is part of the voice. Specific visual decisions are not recorded here.
+Shared with the marketing site (everybodyeats.nz): Fraunces for headings (light weight, one italic accent word), Plus Jakarta Sans for body on web, cream paper surfaces with forest green. Te Reo Māori warmth is part of the voice. Specific visual decisions are not recorded here.
 
 ## Evidence on Hand
 
@@ -47,7 +47,7 @@ Logos and assets in `web/public/` (`everybody-eats-logo.svg`, `logo.svg`, `hero.
 
 ## Product Principles
 
-1. Volunteers are whanau, not headcount: copy and recognition should feel warm and personal.
+1. Volunteers are whānau, not headcount: copy and recognition should feel warm and personal.
 2. Emphasise open spots and contribution, not scarcity or pressure.
 3. Respect volunteer privacy: others' details are shown only per their chosen visibility.
 4. Admin tools favour speed and clarity over expression.
