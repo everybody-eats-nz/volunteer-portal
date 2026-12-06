@@ -20,8 +20,10 @@ FACEBOOK_CLIENT_ID="your-facebook-client-id"
 FACEBOOK_CLIENT_SECRET="your-facebook-client-secret"
 
 # Apple OAuth
-APPLE_ID="your-apple-app-id"
-APPLE_SECRET="your-apple-secret"
+APPLE_WEB_SERVICE_ID="your-services-id"
+APPLE_TEAM_ID="your-team-id"
+APPLE_KEY_ID="your-key-id"
+APPLE_PRIVATE_KEY="contents of AuthKey_XXXX.p8"
 ```
 
 ## 1. Google OAuth Setup
@@ -56,10 +58,14 @@ APPLE_SECRET="your-apple-secret"
 5. Enable "Sign In with Apple" capability
 6. Create a Service ID for your web app
 7. Configure domains and return URLs:
-   - Return URLs: `http://localhost:3000/api/auth/callback/apple` (development)
-   - Return URLs: `https://yourdomain.com/api/auth/callback/apple` (production)
-8. Create a private key for Sign In with Apple
-9. Use Service ID as APPLE_ID and generated JWT as APPLE_SECRET
+   - Return URL: `https://yourdomain.com/api/auth/callback/apple`
+   - Apple rejects `http://` and `localhost`, so it can only be tested on a deployed https domain (or through a tunnel)
+8. Create a private key for Sign In with Apple (Keys > "+") and download the `.p8` file once
+9. Set `APPLE_WEB_SERVICE_ID` (the Services ID, not the app bundle ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (the `.p8` contents; `\n` escapes are fine)
+
+There is no client secret to maintain: `src/lib/apple-auth.ts` signs one from the key when the server starts. The Apple button only appears when all four variables are set. The native app uses `APPLE_MOBILE_BUNDLE_ID` separately.
+
+Apple only sends a person's name the first time they authorise, and NextAuth doesn't pass it on, so new Apple accounts start without a name and fill it in on the profile page.
 
 ## Testing OAuth Providers
 
