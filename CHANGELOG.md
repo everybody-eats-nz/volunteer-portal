@@ -1,3 +1,9 @@
+## [0.213.5] - 2026-12-06
+
+### Changes
+- chore(deps): bump terser from 5.51.2 to 5.51.4 in /web ([#1464](https://github.com/everybody-eats-nz/volunteer-portal/pull/1464)) by @dependabot[bot]
+
+
 ## [0.213.4] - 2026-12-06
 
 ### Changes
