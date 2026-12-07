@@ -2,17 +2,26 @@ import { prisma } from "@/lib/prisma";
 import { checkAndUnlockAchievements } from "@/lib/achievements";
 import { FOOD_SAVED_KG_PER_MEAL } from "@/lib/impact-stats";
 import { SERVICE_NIGHTS_ONLY, peopleServed } from "@/lib/day-reports";
-import { formatInNZT } from "@/lib/timezone";
+import { toNZT } from "@/lib/timezone";
 import {
+  describeRegulars,
+  findTwin,
+  initialsOf,
   greetingName,
   nightKey,
   nzDayRange,
   nzYearRange,
-  rankFriendsByNights,
   summariseShifts,
   topPercent,
+  volunteerYears,
+  type CompletedShift,
+  type SharedShift,
+  type YearShapeRow,
 } from "@/lib/year-in-review";
 import type { YearInReviewProps } from "@/remotion/year-in-review/schema";
+
+/** Friends made this year shown on the crew scene; the rest are counted. */
+const MAX_NEW_FRIEND_FACES = 5;
 
 /**
  * Builds the input props for one volunteer's "Everybody Eats, Served" video.
@@ -63,7 +72,12 @@ export async function getVolunteerYearInReview(
     role: shift.shiftType.name,
   }));
   const summary = summariseShifts(shifts);
-  const myNights = new Set(shifts.map((s) => nightKey(s.start, s.location)));
+  const myRoles = new Map<string, Set<string>>();
+  for (const s of shifts) {
+    const night = nightKey(s.start, s.location);
+    myRoles.set(night, (myRoles.get(night) ?? new Set()).add(s.role));
+  }
+  const myNights = new Set(myRoles.keys());
   const myLocations = summary.locations.map((l) => l.name);
 
   const [
@@ -73,6 +87,7 @@ export async function getVolunteerYearInReview(
     achievements,
     shiftCountsByVolunteer,
     organisationYear,
+    twin,
   ] = await Promise.all([
     prisma.mealsServed.findMany({
       where: {
@@ -94,6 +109,7 @@ export async function getVolunteerYearInReview(
         OR: [{ userId }, { friendId: userId }],
       },
       select: {
+        createdAt: true,
         user: {
           select: {
             id: true,
@@ -133,11 +149,32 @@ export async function getVolunteerYearInReview(
       _count: { _all: true },
     }),
     getOrganisationYear(range, now),
+    getTwin(userId, shifts, summary.locations[0]?.name ?? null, range, now),
   ]);
 
   const mealsServed = dayReports
     .filter((r) => myNights.has(nightKey(r.date, r.location)))
     .reduce((sum, r) => sum + peopleServed(r), 0);
+
+  // Everyone who became a friend this year, in the order they were made.
+  // A friendship is stored once each way round, so keep each friend once.
+  // The count names no one, so private friends count too; only friends who
+  // share their activity are shown.
+  const madeThisYear = [
+    ...new Map(
+      friendships
+        .filter((f) => f.createdAt >= range.start && f.createdAt < range.end)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((f) => (f.user.id === userId ? f.friend : f.user))
+        // A Map keeps the first time it sees each friend, the earliest.
+        .map((f) => [f.id, f] as const)
+    ).values(),
+  ];
+  const newFriends = madeThisYear.length;
+  const newFriendFaces = madeThisYear
+    .filter((f) => f.friendVisibility !== "PRIVATE")
+    .slice(0, MAX_NEW_FRIEND_FACES)
+    .map((f) => ({ name: greetingName(f), photoUrl: f.profilePhotoUrl }));
 
   // Friends who keep their shift activity private stay out of the video.
   const friends = new Map(
@@ -171,13 +208,19 @@ export async function getVolunteerYearInReview(
     locations: summary.locations,
     crew: {
       alongside: new Set(coVolunteerNights.map((c) => c.userId)).size,
-      friends: rankFriendsByNights(
+      newFriends,
+      newFriendFaces,
+      friends: describeRegulars(
         [...friends.values()],
-        coVolunteerNights
+        coVolunteerNights,
+        myRoles
       ).map((friend) => ({
         name: greetingName(friend),
-        nights: friend.nights,
         photoUrl: friend.profilePhotoUrl,
+        nights: friend.nights,
+        months: friend.months,
+        weekday: friend.weekday,
+        role: friend.role,
       })),
     },
     achievements: achievements.map((a) => a.achievement),
@@ -189,6 +232,7 @@ export async function getVolunteerYearInReview(
       ...organisationYear,
       volunteers: shiftCountsByVolunteer.length,
     },
+    twin,
   };
 }
 
@@ -203,7 +247,7 @@ export async function getVolunteerYearInReview(
 async function getCoVolunteerNights(
   userId: string,
   nights: Set<string>
-): Promise<{ userId: string; night: string }[]> {
+): Promise<SharedShift[]> {
   const keys = [...nights];
   const locations: (string | null)[] = [];
   const starts: string[] = [];
@@ -216,8 +260,8 @@ async function getCoVolunteerNights(
     ends.push(end.toISOString());
   }
 
-  return prisma.$queryRaw<{ userId: string; night: string }[]>`
-    SELECT DISTINCT sg."userId", n.night
+  return prisma.$queryRaw<SharedShift[]>`
+    SELECT DISTINCT sg."userId", n.night, st.name AS role
     FROM unnest(
       ${keys}::text[], ${locations}::text[], ${starts}::text[], ${ends}::text[]
     ) AS n(night, location, day_start, day_end)
@@ -225,6 +269,7 @@ async function getCoVolunteerNights(
       ON s.location IS NOT DISTINCT FROM n.location
       AND s."start" >= n.day_start::timestamp
       AND s."start" < n.day_end::timestamp
+    JOIN "ShiftType" st ON st.id = s."shiftTypeId"
     JOIN "Signup" sg ON sg."shiftId" = s.id
     WHERE sg.status = 'CONFIRMED' AND sg."userId" <> ${userId}
   `;
@@ -236,7 +281,7 @@ async function getOrganisationYear(
   now: Date
 ): Promise<Omit<YearInReviewProps["organisation"], "volunteers">> {
   const inYear = { date: { gte: range.start, lt: range.end } };
-  const [meals, activityPax, serviceNights, events, hours] = await Promise.all([
+  const [meals, activityPax, serviceNights, hours] = await Promise.all([
     // People served counts towards impact for every kind of day report, and
     // for every event and catering gig (see peopleServed). An events day's
     // headcount already is its activities' guests.
@@ -254,12 +299,6 @@ async function getOrganisationYear(
         ...SERVICE_NIGHTS_ONLY,
       },
     }),
-    // The events hosted, not the catering gigs run for clients.
-    prisma.fundraisingActivity.findMany({
-      where: { kind: "EVENT", report: inYear },
-      orderBy: [{ report: { date: "asc" } }, { position: "asc" }],
-      select: { name: true, report: { select: { date: true, location: true } } },
-    }),
     prisma.$queryRaw<{ seconds: number }[]>`
       SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (s."end" - s."start"))), 0)::float8 AS seconds
       FROM "Signup" sg
@@ -274,11 +313,86 @@ async function getOrganisationYear(
     mealsServed: (meals._sum.mealsServed ?? 0) + (activityPax._sum.pax ?? 0),
     serviceNights,
     volunteerHours: Math.round((hours[0]?.seconds ?? 0) / 3600),
-    events: events.map((e) => ({
-      name: e.name?.trim() || `${e.report.location} event`,
-      date: formatInNZT(e.report.date, "yyyy-MM-dd"),
-      location: e.report.location,
-    })),
+  };
+}
+
+/**
+ * The volunteer's "mahi twin": whoever's year was most like theirs
+ * (`findTwin`) among volunteers whose home restaurant is a different one
+ * from theirs. Volunteers who keep their shift activity private are never
+ * anyone's twin. Null without a home restaurant or anyone to match.
+ */
+async function getTwin(
+  userId: string,
+  shifts: CompletedShift[],
+  home: string | null,
+  range: { start: Date; end: Date },
+  now: Date
+): Promise<YearInReviewProps["twin"]> {
+  if (!home) return null;
+
+  const rows = await prisma.$queryRaw<YearShapeRow[]>`
+    SELECT sg."userId", s.location, st.name AS role,
+      EXTRACT(DOW FROM s."start" AT TIME ZONE 'UTC' AT TIME ZONE 'Pacific/Auckland')::int AS weekday,
+      (EXTRACT(MONTH FROM s."start" AT TIME ZONE 'UTC' AT TIME ZONE 'Pacific/Auckland')::int - 1) AS month,
+      COUNT(*)::int AS shifts
+    FROM "Signup" sg
+    JOIN "Shift" s ON s.id = sg."shiftId"
+    JOIN "ShiftType" st ON st.id = s."shiftTypeId"
+    JOIN "User" u ON u.id = sg."userId"
+    WHERE sg.status = 'CONFIRMED'
+      AND s."start" >= ${range.start} AND s."start" < ${range.end}
+      AND s."end" < ${now}
+      AND u."friendVisibility" <> 'PRIVATE'
+      AND sg."userId" <> ${userId}
+    GROUP BY 1, 2, 3, 4, 5
+  `;
+  const candidates = [...volunteerYears(rows).values()].filter(
+    (v) => v.home !== null && v.home !== home
+  );
+  const me = volunteerYears(
+    shifts.map((s) => {
+      const nz = toNZT(s.start);
+      return {
+        userId,
+        location: s.location,
+        role: s.role,
+        weekday: nz.getDay(),
+        month: nz.getMonth(),
+        shifts: 1,
+      };
+    })
+  ).get(userId)!;
+  const twin = findTwin(me, candidates);
+  if (!twin?.home) return null;
+
+  const [twinUser, firstShift] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: twin.userId },
+      select: { createdAt: true, firstName: true, lastName: true, name: true },
+    }),
+    prisma.signup.findFirst({
+      where: { userId: twin.userId, status: "CONFIRMED" },
+      orderBy: { shift: { start: "asc" } },
+      select: { shift: { select: { start: true } } },
+    }),
+  ]);
+  // Imported volunteers' shifts can predate their account, so take
+  // whichever came first. They worked this year, so there's a first shift.
+  const since = Math.min(
+    ...[twinUser?.createdAt, firstShift?.shift.start]
+      .filter((d): d is Date => d instanceof Date)
+      .map((d) => toNZT(d).getFullYear())
+  );
+
+  return {
+    initials: twinUser ? initialsOf(twinUser) : null,
+    place: twin.home,
+    role: twin.topRole,
+    weekday: twin.favouriteWeekday,
+    busiestMonth: twin.busiestMonth,
+    shifts: twin.shifts,
+    since,
   };
 }
 

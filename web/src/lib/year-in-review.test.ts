@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  describeRegulars,
+  findTwin,
   greetingName,
+  initialsOf,
   nightKey,
   nzDayRange,
   nzYearRange,
@@ -8,6 +11,9 @@ import {
   rankFriendsByNights,
   summariseShifts,
   topPercent,
+  twinSimilarity,
+  type VolunteerYearShape,
+  volunteerYears,
 } from "@/lib/year-in-review";
 
 /** A shift starting at the given NZ wall-clock time (NZDT, UTC+13 in Jan). */
@@ -15,7 +21,7 @@ const shift = (
   utcStart: string,
   hours: number,
   location: string | null,
-  role: string
+  role: string,
 ) => {
   const start = new Date(utcStart);
   return {
@@ -47,10 +53,10 @@ describe("nightKey", () => {
   it("keys by the NZ day, not the UTC day", () => {
     // 10:30am UTC on 6 Feb is 11:30pm NZ on 6 Feb; 11:30am UTC is 7 Feb NZ.
     expect(nightKey(new Date("2026-02-06T10:30:00Z"), "Wellington")).toBe(
-      "2026-02-06|Wellington"
+      "2026-02-06|Wellington",
     );
     expect(nightKey(new Date("2026-02-06T11:30:00Z"), "Wellington")).toBe(
-      "2026-02-07|Wellington"
+      "2026-02-07|Wellington",
     );
   });
 });
@@ -160,7 +166,7 @@ describe("rankFriendsByNights", () => {
 describe("greetingName", () => {
   it("prefers the first name", () => {
     expect(greetingName({ firstName: " Mere ", name: "Mere Smith" })).toBe(
-      "Mere"
+      "Mere",
     );
   });
 
@@ -170,5 +176,191 @@ describe("greetingName", () => {
 
   it("falls back to a friendly default", () => {
     expect(greetingName({ firstName: "", name: null })).toBe("there");
+  });
+});
+
+describe("initialsOf", () => {
+  it("takes the first and last names' first letters", () => {
+    expect(
+      initialsOf({ firstName: "mere", lastName: " Smith ", name: null }),
+    ).toBe("MS");
+  });
+
+  it("falls back to the full name's first and last words", () => {
+    expect(
+      initialsOf({ firstName: null, lastName: "", name: "Aroha Te Rangi" }),
+    ).toBe("AR");
+  });
+
+  it("gives one initial for a single name, and null for none", () => {
+    expect(initialsOf({ firstName: "Āio", lastName: null, name: null })).toBe(
+      "Ā",
+    );
+    expect(initialsOf({ firstName: " ", lastName: null, name: null })).toBe(
+      null,
+    );
+  });
+});
+
+/** A year of `shifts` shifts, all in one role, weekday and month. */
+const year = (
+  userId: string,
+  shifts: number,
+  role: string,
+  weekday: number,
+  month = 5,
+): VolunteerYearShape => {
+  const weekdays = Array<number>(7).fill(0);
+  const months = Array<number>(12).fill(0);
+  weekdays[weekday] = shifts;
+  months[month] = shifts;
+  return { userId, shifts, roles: new Map([[role, shifts]]), weekdays, months };
+};
+
+describe("twinSimilarity", () => {
+  it("scores identical years 1", () => {
+    const a = year("a", 10, "Kitchen Prep", 4);
+    expect(twinSimilarity(a, { ...a, userId: "b" })).toBeCloseTo(1);
+  });
+
+  it("weighs the mahi above the night of the week", () => {
+    const me = year("me", 10, "Kitchen Prep", 4);
+    const sameRole = year("r", 10, "Kitchen Prep", 1);
+    const sameNight = year("n", 10, "Dishwasher", 4);
+    expect(twinSimilarity(me, sameRole)).toBeGreaterThan(
+      twinSimilarity(me, sameNight),
+    );
+  });
+
+  it("compares habits as shares, not totals", () => {
+    const me = year("me", 4, "Kitchen Prep", 4);
+    const regular = year("r", 40, "Kitchen Prep", 4);
+    // Everything but the shift count matches.
+    expect(twinSimilarity(me, regular)).toBeCloseTo(0.85 + 0.15 * 0.1);
+  });
+});
+
+describe("findTwin", () => {
+  const me = year("me", 10, "Kitchen Prep", 4);
+
+  it("picks the most similar volunteer", () => {
+    const twin = findTwin(me, [
+      year("a", 10, "Dishwasher", 2),
+      year("b", 9, "Kitchen Prep", 4),
+      year("c", 30, "Front of House", 4),
+    ]);
+    expect(twin?.userId).toBe("b");
+  });
+
+  it("settles an exact tie on the id, so a video never changes twin", () => {
+    const tied = [
+      year("z", 10, "Dishwasher", 4, 1),
+      year("x", 10, "Dishwasher", 4, 1),
+      year("y", 10, "Dishwasher", 4, 1),
+    ];
+    expect(findTwin(me, tied)?.userId).toBe("x");
+    expect(findTwin(me, [...tied].reverse())?.userId).toBe("x");
+  });
+
+  it("never picks the volunteer themselves, and may find no one", () => {
+    expect(findTwin(me, [me])).toBeNull();
+    expect(findTwin(me, [])).toBeNull();
+  });
+});
+
+describe("volunteerYears", () => {
+  it("folds grouped counts into each volunteer's year", () => {
+    const years = volunteerYears([
+      {
+        userId: "a",
+        location: "Onehunga",
+        role: "Kitchen Prep",
+        weekday: 4,
+        month: 2,
+        shifts: 3,
+      },
+      {
+        userId: "a",
+        location: "Glen Innes",
+        role: "Dishwasher",
+        weekday: 5,
+        month: 2,
+        shifts: 1,
+      },
+      {
+        userId: "a",
+        location: "Onehunga",
+        role: "Dishwasher",
+        weekday: 4,
+        month: 6,
+        shifts: 1,
+      },
+      {
+        userId: "b",
+        location: null,
+        role: "Front of House",
+        weekday: 0,
+        month: 0,
+        shifts: 2,
+      },
+    ]);
+    const a = years.get("a")!;
+    expect(a.shifts).toBe(5);
+    expect(a.home).toBe("Onehunga");
+    expect(a.topRole).toBe("Kitchen Prep");
+    expect(a.favouriteWeekday).toBe(4);
+    expect(a.busiestMonth).toBe(2);
+    expect(a.roles.get("Dishwasher")).toBe(2);
+    expect(years.get("b")!.home).toBeNull();
+  });
+});
+
+describe("describeRegulars", () => {
+  it("breaks each regular's shared nights down", () => {
+    // 2026-03-05 and 2026-03-12 are Thursdays, 2026-07-04 a Saturday.
+    const myRoles = new Map([
+      ["2026-03-05|Wellington", new Set(["Kitchen Prep"])],
+      ["2026-03-12|Wellington", new Set(["Kitchen Prep", "Dishwasher"])],
+      ["2026-07-04|Wellington", new Set(["FOH"])],
+    ]);
+    const [mere] = describeRegulars(
+      [{ id: "mere" }],
+      [
+        {
+          userId: "mere",
+          night: "2026-03-05|Wellington",
+          role: "Kitchen Prep",
+        },
+        {
+          userId: "mere",
+          night: "2026-03-12|Wellington",
+          role: "Kitchen Prep",
+        },
+        // A second shift the same night counts the night once
+        { userId: "mere", night: "2026-03-12|Wellington", role: "Dishwasher" },
+        {
+          userId: "mere",
+          night: "2026-07-04|Wellington",
+          role: "Kitchen Prep",
+        },
+      ],
+      myRoles,
+    );
+    expect(mere.nights).toBe(3);
+    expect(mere.months[2]).toBe(2);
+    expect(mere.months[6]).toBe(1);
+    expect(mere.weekday).toBe(4);
+    expect(mere.role).toBe("Kitchen Prep");
+    expect(mere.roleNights).toBe(2);
+  });
+
+  it("has no shared role when they never worked the same one", () => {
+    const [sam] = describeRegulars(
+      [{ id: "sam" }],
+      [{ userId: "sam", night: "2026-03-05|Wellington", role: "FOH" }],
+      new Map([["2026-03-05|Wellington", new Set(["Kitchen Prep"])]]),
+    );
+    expect(sam.role).toBeNull();
+    expect(sam.roleNights).toBe(0);
   });
 });

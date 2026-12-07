@@ -71,20 +71,17 @@ export const Outro = ({ firstName, year }: YearInReviewProps) => {
         text={["Ngā mihi,", { italic: firstName }]}
         delay={0.05}
         style={{
-          ...display(fitFontSize(thanks, 150, undefined, 0.46, 104)),
+          ...display(fitFontSize(thanks, 150, undefined, 0.58, 90)),
           marginTop: 40,
         }}
       />
       <Rise delay={0.5} style={{ marginTop: 36 }}>
         <div style={{ ...lead, color: colors.forest200 }}>
-          See you in the kitchen in {year + 1}.
+          See you in the kitchen in {year + 1}
         </div>
       </Rise>
       <Rise delay={1.1} distance={30} style={{ marginTop: 64 }}>
         <Img src={staticFile("logo.svg")} style={{ width: 260 }} />
-        <div style={{ ...lead, color: colors.sun, marginTop: 20 }}>
-          everybodyeats.nz
-        </div>
       </Rise>
     </Scene>
   );

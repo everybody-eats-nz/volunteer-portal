@@ -47,8 +47,18 @@ export type VideoJob = Pick<
   ahead: number;
 };
 
+/**
+ * Bump whenever the video's look, motion or sound changes without its props
+ * changing, so finished videos render again in the new design.
+ */
+export const VIDEO_DESIGN =
+  "2026-12 grain, mixed shader backgrounds, Figtree, achievements list, twin avatars, regulars on aurora, 120 BPM";
+
 export function hashProps(props: YearInReviewProps): string {
-  return createHash("sha256").update(JSON.stringify(props)).digest("hex");
+  return createHash("sha256")
+    .update(VIDEO_DESIGN)
+    .update(JSON.stringify(props))
+    .digest("hex");
 }
 
 /** True when an existing job can stand in for one built from `hash`. */
@@ -279,10 +289,15 @@ async function renderVideo(
   // Loaded on first render only: it's large and server-only.
   const { renderMedia, selectComposition } = await import("@remotion/renderer");
   const serveUrl = bundleDir();
+  // The backgrounds are WebGL shaders and the server has no GPU: SwiftShader
+  // draws them on the CPU. Without it headless Chrome has no WebGL at all
+  // and the backgrounds come out blank.
+  const chromiumOptions = { gl: "swangle" } as const;
   const composition = await selectComposition({
     serveUrl,
     id: "YearInReview",
     inputProps: props,
+    chromiumOptions,
     logLevel: "warn",
   });
   await renderMedia({
@@ -292,8 +307,12 @@ async function renderVideo(
     outputLocation,
     codec: "h264",
     pixelFormat: "yuv420p",
+    // The film grain is costly to encode: 26 keeps it, and the type, crisp
+    // at about 21 MB for a full video (Remotion's default 18 is ~2x that).
+    crf: 26,
     imageFormat: "jpeg",
     jpegQuality: 90,
+    chromiumOptions,
     // Music and sound effects only: 128k AAC is plenty.
     audioBitrate: "128k",
     // Leave half the CPUs to the site while a video renders.

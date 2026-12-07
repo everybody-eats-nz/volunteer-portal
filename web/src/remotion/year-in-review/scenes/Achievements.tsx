@@ -1,115 +1,124 @@
-import {
-  interpolate,
-  random,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
-import { clamp, CountUp, Rise, Scene } from "../components/motion";
+import { random, useCurrentFrame, useVideoConfig } from "remotion";
+import { CountUp, Rise, Scene } from "../components/motion";
 import { Sound } from "../components/sound";
-import { body, display, italic, lead } from "../components/type";
+import { display, italic, lead } from "../components/type";
 import type { YearInReviewProps } from "../schema";
 import { colors, fitFontSize, fonts, layout } from "../theme";
+import { beats } from "../timeline";
 
-const SHOWN = 5;
-const CARD = { width: 320, height: 430 };
-/** The cards' top edge, and how far below it the pin they fan from sits. */
-const CARDS_TOP = 730;
-const PIVOT = CARD.height * 1.5;
-/** Degrees between neighbouring cards once the hand is open, and how far
- * each slides sideways on top of the turn, so every badge stays in view. */
-const SPREAD = 15;
-const SLIDE = 60;
-/** Seconds into the scene the hand starts to fan open. */
-const FAN_FROM = 0.7;
-const FAN_STAGGER = 0.09;
+type Achievement = YearInReviewProps["achievements"][number];
+
+/** Seconds into the scene the list starts, and the longest it takes to fill. */
+const LIST_FROM = beats(2);
+const LIST_SPAN = beats(3);
+/** Lists this long or longer split into two columns. */
+const TWO_COLUMNS_FROM = 8;
+const COLUMN_GAP = 40;
+const CONTENT_WIDTH = layout.width - layout.gutter * 2;
+/**
+ * Height the list may fill: the frame's safe area less the lead line, the
+ * headline and the space under it.
+ */
+const LIST_HEIGHT =
+  layout.height - layout.marginTop - layout.marginBottom - 300;
+
+/** When each row of the list rises in, in unlock order. */
+function rowDelay(index: number, count: number): number {
+  const stagger = count > 1 ? Math.min(beats(0.5), LIST_SPAN / (count - 1)) : 0;
+  return LIST_FROM + index * stagger;
+}
 
 /**
- * One badge, a card in the hand. All the cards start stacked square behind
- * the middle one, then each swings out to its place about a pin below the
- * hand, nearest the middle first, with a ting as it settles.
+ * Every achievement unlocked this year, in the order they were unlocked:
+ * one column for a short list, two from {@link TWO_COLUMNS_FROM}, with the
+ * type sized so the longest name fits its column on one line.
  */
-const Card = ({
-  icon,
-  name,
-  index,
-  count,
-}: {
-  readonly icon: string;
-  readonly name: string;
-  readonly index: number;
-  readonly count: number;
-}) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const mid = (count - 1) / 2;
-  const offset = index - mid;
-  const rank = Math.abs(offset);
-  const start = (FAN_FROM + rank * FAN_STAGGER) * fps;
-  const fan = spring({
-    frame,
-    fps,
-    delay: start,
-    config: { damping: 13, stiffness: 95 },
-  });
-  const lift = spring({
-    frame,
-    fps,
-    delay: 0.3 * fps,
-    config: { damping: 14, stiffness: 120 },
-  });
+const List = ({ achievements }: { readonly achievements: Achievement[] }) => {
+  const count = achievements.length;
+  const columns = count >= TWO_COLUMNS_FROM ? 2 : 1;
+  const columnWidth = (CONTENT_WIDTH - COLUMN_GAP * (columns - 1)) / columns;
+  const longest = Math.max(...achievements.map((a) => a.name.length));
+  // The icon takes about 1.6 font sizes of the row, the name the rest.
+  const fontSize = Math.min(
+    columns === 1 ? 84 : 40,
+    Math.floor(columnWidth / (longest * 0.55 + 1.6)),
+  );
+  const rows = Math.ceil(count / columns);
+  // Rows spread to fill the frame's middle, up to a generous gap.
+  const rowHeight = fontSize * 1.2;
+  const rowGap =
+    rows > 1
+      ? Math.min(fontSize * 1.4, (LIST_HEIGHT - rows * rowHeight) / (rows - 1))
+      : 0;
 
   return (
     <div
       style={{
-        position: "absolute",
-        left: layout.width / 2 - CARD.width / 2,
-        top: CARDS_TOP,
-        width: CARD.width,
-        height: CARD.height,
-        transformOrigin: `50% ${PIVOT}px`,
-        rotate: `${offset * SPREAD * fan}deg`,
-        translate: `${offset * SLIDE * fan}px ${(1 - lift) * 160}px`,
-        opacity: interpolate(lift, [0, 0.3], [0, 1], clamp),
-        // The middle card sits on top; the hand stacks outward from it.
-        zIndex: count - Math.ceil(rank),
-        borderRadius: 26,
-        backgroundColor: colors.paper,
-        border: `3px solid ${colors.forest200}`,
-        boxShadow: "0 18px 36px rgba(14, 42, 28, 0.22)",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        padding: "48px 20px 0",
-        boxSizing: "border-box",
-        textAlign: "center",
+        display: "grid",
+        gridTemplateColumns: `repeat(${columns}, 1fr)`,
+        gridTemplateRows: `repeat(${rows}, auto)`,
+        // Down the first column, then the second, so it reads in order.
+        gridAutoFlow: "column",
+        columnGap: COLUMN_GAP,
+        rowGap,
       }}
     >
-      <div style={{ fontSize: 132, lineHeight: 1 }}>{icon}</div>
-      <div
-        style={{
-          fontFamily: fonts.body,
-          fontWeight: 700,
-          fontSize: 30,
-          lineHeight: 1.15,
-          marginTop: 28,
-          color: colors.forest700,
-          textWrap: "balance",
-        }}
-      >
-        {name}
-      </div>
+      {achievements.map((achievement, i) => (
+        <Rise
+          key={achievement.name}
+          delay={rowDelay(i, count)}
+          distance={36}
+          style={{ display: "flex", alignItems: "center", gap: fontSize * 0.4 }}
+        >
+          <div
+            style={{
+              fontSize: fontSize * 1.2,
+              lineHeight: 1,
+              width: fontSize * 1.2,
+              textAlign: "center",
+              flexShrink: 0,
+            }}
+          >
+            {achievement.icon}
+          </div>
+          <div
+            style={{
+              fontFamily: fonts.body,
+              fontWeight: 600,
+              fontSize,
+              lineHeight: 1.15,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {achievement.name}
+          </div>
+        </Rise>
+      ))}
     </div>
   );
 };
 
+/**
+ * When the tings play: one per row while rows arrive at least a fifth of
+ * a second apart, otherwise one per half beat while the list fills, so a
+ * long list doesn't turn into a buzz.
+ */
+function tingTimes(count: number): number[] {
+  const delays = Array.from({ length: count }, (_, i) => rowDelay(i, count));
+  if (count < 2 || delays[1] - delays[0] >= 0.2) return delays;
+  const last = delays[count - 1];
+  const times: number[] = [];
+  for (let t = LIST_FROM; t <= last + 1e-6; t += beats(0.5)) times.push(t);
+  return times;
+}
+
 const CONFETTI = 90;
 const CONFETTI_AT = 0.3;
 const CONFETTI_COLORS = [
-  colors.forest500,
   colors.sun,
-  colors.forest700,
   colors.peach,
+  colors.cream,
+  colors.forest200,
 ];
 
 /**
@@ -163,40 +172,20 @@ const Confetti = () => {
 };
 
 export const Achievements = ({ achievements }: YearInReviewProps) => {
-  // Badges unlock in order, so the latest are the biggest milestones.
-  const shown = achievements.slice(-SHOWN).reverse();
-  const more = achievements.length - shown.length;
-  const headline = `${achievements.length} ${
-    achievements.length === 1 ? "badge" : "badges"
-  }`;
+  const count = achievements.length;
+  const word = count === 1 ? "achievement" : "achievements";
+  const headline = `${count} ${word}`;
 
   return (
     <Scene
       id="achievements"
-      backdrop={
-        <>
-          <Confetti />
-          {shown.map((badge, i) => (
-            <Card
-              key={badge.name}
-              icon={badge.icon}
-              name={badge.name}
-              index={i}
-              count={shown.length}
-            />
-          ))}
-        </>
-      }
+      backdrop={<Confetti />}
+      // Centred, so a short list sits in the middle rather than up top.
+      style={{ justifyContent: "center" }}
     >
       <Sound name="confetti" at={CONFETTI_AT} volume={0.4} />
-      {/* A ting as each card swings out. */}
-      {shown.map((badge, i) => (
-        <Sound
-          key={badge.name}
-          name="medal"
-          at={FAN_FROM + Math.abs(i - (shown.length - 1) / 2) * FAN_STAGGER + 0.3}
-          volume={0.18}
-        />
+      {tingTimes(count).map((at) => (
+        <Sound key={at} name="medal" at={at + 0.3} volume={0.18} />
       ))}
       <Rise delay={0}>
         <div style={lead}>Ka pai! This year you unlocked</div>
@@ -204,23 +193,17 @@ export const Achievements = ({ achievements }: YearInReviewProps) => {
       <Rise delay={0.2} distance={80} style={{ marginTop: 12 }}>
         <div
           style={{
-            ...display(fitFontSize(headline, 230, undefined, 0.46)),
-            color: colors.forest500,
+            ...display(fitFontSize(headline, 200, undefined, 0.58)),
+            color: colors.sun,
           }}
         >
-          <CountUp value={achievements.length} delay={0.2} duration={0.7} />{" "}
-          <span style={italic}>
-            {achievements.length === 1 ? "badge" : "badges"}
-          </span>
+          <CountUp value={count} delay={0.2} duration={0.7} />{" "}
+          <span style={italic}>{word}</span>
         </div>
       </Rise>
-      {more > 0 && (
-        <Rise delay={2.2} style={{ marginTop: "auto" }}>
-          <div style={{ ...body, fontWeight: 600 }}>
-            Plus {more} more on your profile.
-          </div>
-        </Rise>
-      )}
+      <div style={{ marginTop: 64 }}>
+        <List achievements={achievements} />
+      </div>
     </Scene>
   );
 };

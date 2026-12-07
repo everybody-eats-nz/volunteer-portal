@@ -7,8 +7,8 @@ import { fitFontSize, layout } from "../theme";
 import { beats } from "../timeline";
 
 const COUNT_FROM = 0.25;
-/** The rank lands on beat two. */
-const LANDED = beats(2);
+/** The rank lands on beat three. */
+const LANDED = beats(3);
 
 const MAX_SIZE = 560;
 
@@ -24,13 +24,13 @@ const Countdown = ({ to }: { readonly to: number }) => {
     interpolate(frame, [COUNT_FROM * fps, LANDED * fps], [100, to], {
       ...clamp,
       easing: Easing.bezier(0.1, 0.8, 0.2, 1),
-    })
+    }),
   );
   const squash = useSquash(LANDED, 0.24);
   return (
     <span
       style={{
-        ...display(fitFontSize(`${value}%`, MAX_SIZE, undefined, 0.5)),
+        ...display(fitFontSize(`${value}%`, MAX_SIZE, undefined, 0.66)),
         fontVariantNumeric: "tabular-nums",
         display: "inline-block",
         scale: `1 ${squash}`,
@@ -38,7 +38,7 @@ const Countdown = ({ to }: { readonly to: number }) => {
       }}
     >
       {value}
-      {/* Fraunces' light % is as tall as the figures; set it smaller. */}
+      {/* The % is as tall as the figures; set it smaller. */}
       <span style={{ fontSize: "0.5em", marginLeft: "0.04em" }}>%</span>
     </span>
   );

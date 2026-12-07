@@ -1,7 +1,6 @@
-import { loadFont as loadLocalFont } from "@remotion/fonts";
+import { loadFont as loadFigtree } from "@remotion/google-fonts/Figtree";
 import { loadFont as loadJetBrainsMono } from "@remotion/google-fonts/JetBrainsMono";
-import { loadFont as loadJakarta } from "@remotion/google-fonts/PlusJakartaSans";
-import { staticFile } from "remotion";
+import type { Background } from "./components/background";
 import type { SceneId } from "./timeline";
 
 /**
@@ -31,39 +30,112 @@ export const sceneColors: Record<
   rhythm: { background: colors.forest500, color: colors.cream },
   roles: { background: colors.peach, color: colors.forest700 },
   crew: { background: colors.forest700, color: colors.cream },
-  achievements: { background: colors.cream, color: colors.forest700 },
+  regulars: { background: colors.forest500, color: colors.cream },
+  // Dark like Wrapped's Audio Twin card, so the lit overlap glows.
+  twin: { background: colors.forest700, color: colors.cream },
+  // Green, so the falling light glows.
+  achievements: { background: colors.forest500, color: colors.cream },
   topPercent: { background: colors.sun, color: colors.forest700 },
   together: { background: colors.forest500, color: colors.cream },
-  docket: { background: colors.cream, color: colors.forest700 },
+  // Dark, so the falling light glows around the white docket.
+  docket: { background: colors.forest700, color: colors.cream },
   outro: { background: colors.forest700, color: colors.cream },
 };
 
-// Fraunces as the marketing site sets it: light, high-contrast display cuts
-// with italic phrases. Instanced from the variable fonts in public/fonts at
-// the largest optical size (the video never sets Fraunces small) and
-// weights 200-600, then subset to Latin with macrons:
-// `fonttools varLib.instancer ... opsz=144 SOFT=0 WONK=1 wght=200:600`
-// and `fonttools subset ... --flavor=woff2`. About 40 KB each, against
-// 350 KB for each full variable font.
-loadLocalFont({
-  family: "Fraunces Light",
-  url: staticFile("fonts/Fraunces-Light.woff2"),
-  weight: "200 600",
-  style: "normal",
-});
-loadLocalFont({
-  family: "Fraunces Light",
-  url: staticFile("fonts/Fraunces-Light-Italic.woff2"),
-  weight: "200 600",
-  style: "italic",
-});
+// Heat ramps for each scene colour, from the cool outer edge to the hottest
+// crown, like a heat camera. The edge sits close to the scene's colour, so
+// the arcs melt into it.
+const onForest700 = [
+  colors.forest500,
+  colors.forest200,
+  colors.peach,
+  colors.sun,
+  colors.cream,
+];
+const onSun = [colors.peach, colors.cream, colors.paper];
+const onCream = [colors.peach, colors.sun];
+const onPeach = [colors.sun, colors.cream, colors.paper];
+
+/**
+ * Each scene's moving background ({@link Background}). Heat arcs are the
+ * thread through the video, rising from the edges clear of each scene's
+ * own artwork; the bigger moments get a background of their own: the line
+ * spiral opens it, a rolling sea carries the rhythm, the crew stir through
+ * liquid colour, the regulars' shared nights drift past in neon,
+ * achievements and the docket fall as light, the top percent rush down a
+ * light tunnel, and everyone's numbers ripple across a floor of tiles. The outro holds still, so the
+ * goodbye is calm.
+ */
+export const sceneBackground: Partial<Record<SceneId, Background>> = {
+  intro: {
+    kind: "spiral",
+    colors: [colors.sun, colors.peach, colors.forest200],
+    opacity: 0.6,
+  },
+  shifts: { kind: "heatwave", sources: ["bottom"], colors: onSun },
+  meals: { kind: "heatwave", sources: ["top"], colors: onCream },
+  rhythm: {
+    kind: "waves",
+    horizon: colors.forest700,
+    wave: colors.forest200,
+    crest: colors.sun,
+  },
+  roles: { kind: "heatwave", sources: ["top", "bottom"], colors: onPeach },
+  crew: {
+    kind: "liquid",
+    colors: [colors.forest500, colors.forest200, colors.sun],
+    opacity: 0.8,
+  },
+  // A curtain kept to the top of the frame, above the names and nights.
+  regulars: {
+    kind: "aurora",
+    colors: [colors.forest200, colors.sun, colors.peach],
+    reach: 0.22,
+    opacity: 0.85,
+  },
+  // Bottom only: the twin's lead line sits high, where top arcs would run.
+  twin: { kind: "heatwave", sources: ["bottom"], colors: onForest700 },
+  achievements: {
+    kind: "lightfall",
+    colors: [colors.sun, colors.peach, colors.cream],
+    glow: colors.forest200,
+  },
+  topPercent: {
+    kind: "tunnel",
+    cable: colors.forest500,
+    pulse: colors.forest700,
+    tunnel: colors.forest200,
+    light: true,
+    opacity: 0.6,
+  },
+  // Near-black tiles, lit low, so the sun-yellow totals stand out.
+  together: {
+    kind: "squares",
+    color: "#06120c",
+    accent: colors.sun,
+    second: colors.forest200,
+    brightness: 0.45,
+  },
+  docket: {
+    kind: "lightfall",
+    colors: [colors.sun, colors.peach, colors.cream],
+    glow: colors.forest200,
+  },
+};
+
+// One heavy, open sans for everything, the way Wrapped sets its cards: the
+// brand's light Fraunces broke up over the moving backgrounds. Figtree's
+// wide counters and tall x-height stay readable on busy colour at any
+// size, and it has a true italic for the phrase in each headline.
+const sans = loadFigtree("normal", {
+  weights: ["500", "600", "700", "800"],
+  subsets: ["latin", "latin-ext"],
+}).fontFamily;
+loadFigtree("italic", { weights: ["800"], subsets: ["latin", "latin-ext"] });
 
 export const fonts = {
-  display: '"Fraunces Light", serif',
-  body: loadJakarta("normal", {
-    weights: ["400", "500", "600", "700"],
-    subsets: ["latin", "latin-ext"],
-  }).fontFamily,
+  display: sans,
+  body: sans,
   mono: loadJetBrainsMono("normal", {
     weights: ["400", "500"],
     subsets: ["latin", "latin-ext"],
@@ -86,7 +158,7 @@ export const layout = {
 
 /**
  * Largest font size (up to `max`) that fits `text` on one line across the
- * content width. A heuristic on Fraunces' average glyph width, so long
+ * content width. A heuristic on Figtree's average glyph width, so long
  * numbers shrink instead of overflowing. With `min`, text that would need
  * to go smaller stays at `min` and wraps instead (for long names).
  */
@@ -94,8 +166,8 @@ export function fitFontSize(
   text: string,
   max: number,
   width: number = layout.width - layout.gutter * 2,
-  charWidth = 0.56,
-  min = 0
+  charWidth = 0.62,
+  min = 0,
 ): number {
   const fit = Math.floor(width / (Math.max(text.length, 1) * charWidth));
   return Math.max(min, Math.min(max, fit));
