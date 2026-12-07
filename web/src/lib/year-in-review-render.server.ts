@@ -307,9 +307,10 @@ async function renderVideo(
     outputLocation,
     codec: "h264",
     pixelFormat: "yuv420p",
-    // The film grain is costly to encode: 26 keeps it, and the type, crisp
-    // at about 21 MB for a full video (Remotion's default 18 is ~2x that).
-    crf: 26,
+    // The strong film grain is costly to encode: 31 keeps it, and the type,
+    // crisp at about 43 MB for a full video (26 made it 82 MB). Keep under
+    // 50 MB, and in step with remotion.config.ts.
+    crf: 31,
     imageFormat: "jpeg",
     jpegQuality: 90,
     chromiumOptions,
