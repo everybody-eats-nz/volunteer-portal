@@ -1,3 +1,9 @@
+## [0.214.1] - 2026-12-07
+
+### Changes
+- chore(deps): align all Remotion packages on 4.0.548 ([#1467](https://github.com/everybody-eats-nz/volunteer-portal/pull/1467)) by @malinmalliyawadu
+
+
 ## [0.214.0] - 2026-12-07
 
 ### Changes
