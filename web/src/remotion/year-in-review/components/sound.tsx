@@ -45,11 +45,11 @@ const TIMING: Record<SoundName, { length: number; leadIn: number }> = {
 };
 
 /**
- * Lifts every effect together; per-cue volumes are relative. Measured on a
- * full render: the mix peaks around -3 dBFS and sits near typical social
- * video loudness without clipping.
+ * Sets every effect together; per-cue volumes are relative. A quarter down
+ * from 1.8 (December 2026), so the effects sit inside the busier 120 BPM
+ * music rather than on top of it.
  */
-const MIX = 1.8;
+const MIX = 1.35;
 
 /**
  * A sound effect whose hit lands `at` seconds into the current sequence.
@@ -85,7 +85,7 @@ export const Sound = ({
 };
 
 /** How loud the music sits under the effects. */
-const MUSIC_VOLUME = 0.26;
+const MUSIC_VOLUME = 0.3;
 
 /**
  * The music bed (`music.mp3`, 62 seconds, longer than any video) under the
@@ -106,7 +106,7 @@ export const Music = ({
           frame,
           [0, fps, durationInFrames - 1.5 * fps, durationInFrames],
           [0, MUSIC_VOLUME, MUSIC_VOLUME, 0],
-          { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+          { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
         )
       }
     />

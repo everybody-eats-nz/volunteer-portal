@@ -61,13 +61,13 @@ const Bar = ({
               frame,
               [labelAt, labelAt + 0.3 * fps],
               [0, 1],
-              clamp
+              clamp,
             ),
             translate: `0px ${interpolate(
               frame,
               [labelAt, labelAt + 0.5 * fps],
               [20, 0],
-              { ...clamp, easing: easeOut }
+              { ...clamp, easing: easeOut },
             )}px`,
           }}
         >
@@ -92,7 +92,12 @@ const Bar = ({
           fontSize: 32,
           marginTop: 22,
           color: busiest ? colors.sun : colors.cream,
-          opacity: interpolate(frame, [start, start + 0.3 * fps], [0, 1], clamp),
+          opacity: interpolate(
+            frame,
+            [start, start + 0.3 * fps],
+            [0, 1],
+            clamp,
+          ),
         }}
       >
         {MONTHS[month][0]}
@@ -141,7 +146,7 @@ export const Rhythm = ({ rhythm }: YearInReviewProps) => {
       <Words
         text={[{ italic: `${weekday}s` }, "were your night"]}
         delay={0.05}
-        style={display(fitFontSize(`${weekday}s were`, 140, undefined, 0.46))}
+        style={display(fitFontSize(`${weekday}s were`, 140, undefined, 0.6))}
       />
       <Rise delay={0.5} style={{ marginTop: 24 }}>
         <div style={{ ...body, color: colors.forest200 }}>
@@ -164,8 +169,8 @@ export const Rhythm = ({ rhythm }: YearInReviewProps) => {
         <Sound name="medal" at={BARS_DONE} volume={0.2} />
         <Rise delay={BARS_DONE + 0.2}>
           <div style={{ ...body, fontWeight: 600 }}>
-            {MONTHS[rhythm.busiestMonth]} was your busiest month, with{" "}
-            {busiest} {busiest === 1 ? "shift" : "shifts"}.
+            {MONTHS[rhythm.busiestMonth]} was your busiest month, with {busiest}{" "}
+            {busiest === 1 ? "shift" : "shifts"}.
           </div>
         </Rise>
       </div>

@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { AbsoluteFill } from "remotion";
+import { Grain } from "./components/grain";
 import { push } from "./components/push";
 import { Music, Sound } from "./components/sound";
 import { Achievements } from "./scenes/Achievements";
@@ -14,6 +15,8 @@ import { Roles } from "./scenes/Roles";
 import { Shifts } from "./scenes/Shifts";
 import { TopPercent } from "./scenes/TopPercent";
 import { Together } from "./scenes/Together";
+import { Regulars } from "./scenes/Regulars";
+import { Twin } from "./scenes/Twin";
 import type { YearInReviewProps } from "./schema";
 import {
   getDurationInFrames,
@@ -32,6 +35,8 @@ const SCENES: Record<
   rhythm: { name: "Rhythm", Component: Rhythm },
   roles: { name: "Roles", Component: Roles },
   crew: { name: "Crew", Component: Crew },
+  regulars: { name: "Regulars", Component: Regulars },
+  twin: { name: "Twin", Component: Twin },
   achievements: { name: "Achievements", Component: Achievements },
   topPercent: { name: "Top percent", Component: TopPercent },
   together: { name: "Together", Component: Together },
@@ -76,6 +81,8 @@ export const YearInReview = (props: YearInReviewProps) => {
               ];
         })}
       </TransitionSeries>
+      {/* One layer of grain over everything, transitions included. */}
+      <Grain />
       <Music durationInFrames={getDurationInFrames(props)} />
     </AbsoluteFill>
   );

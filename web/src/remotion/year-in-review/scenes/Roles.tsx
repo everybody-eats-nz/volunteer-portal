@@ -19,8 +19,8 @@ const MARQUEE_MAX = 170;
 const MARQUEE_MIN = 140;
 const HEADLINE_MAX = 150;
 const HEADLINE_MIN = 96;
-/** Fraunces' average glyph width, generous so the fit is never short. */
-const CHAR_WIDTH = 0.4;
+/** Figtree's average glyph width, generous so the fit is never short. */
+const CHAR_WIDTH = 0.52;
 const CONTENT_WIDTH = layout.width - layout.gutter * 2;
 const PHOTO = 380;
 const RANKED = 3;
@@ -28,7 +28,7 @@ const RANKED = 3;
 /** "Glen Innes", "Glen Innes and Onehunga", "A, B and C". */
 const listNames = (names: string[]) =>
   names.length <= 1
-    ? names[0] ?? ""
+    ? (names[0] ?? "")
     : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /**
@@ -58,7 +58,7 @@ const Marquee = ({
     frame,
     [delay * fps, (delay + 1.1) * fps],
     [900, 0],
-    { ...clamp, easing: easeOut }
+    { ...clamp, easing: easeOut },
   );
   const drift = (frame / fps) * 70;
   // Both rows start well inside their copies; the left-running row keeps
@@ -88,7 +88,7 @@ const Marquee = ({
             frame,
             [delay * fps, (delay + 0.3) * fps],
             [0, 1],
-            clamp
+            clamp,
           ),
           ...(outlined && {
             color: "transparent",
@@ -145,7 +145,7 @@ const RoleName = ({ name }: { readonly name: string }) => {
     HEADLINE_MAX,
     CONTENT_WIDTH * 2,
     CHAR_WIDTH,
-    HEADLINE_MIN
+    HEADLINE_MIN,
   );
   return (
     <Words

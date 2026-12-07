@@ -1,11 +1,5 @@
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import {
-  clamp,
-  Rise,
-  Scene,
-  useSquash,
-  Words,
-} from "../components/motion";
+import { clamp, Rise, Scene, useSquash, Words } from "../components/motion";
 import { Sound } from "../components/sound";
 import { body, display, lead } from "../components/type";
 import type { YearInReviewProps } from "../schema";
@@ -20,9 +14,9 @@ const firstShiftDate = new Intl.DateTimeFormat("en-NZ", {
 
 const TALLY_WIDTH = layout.width - layout.gutter * 2;
 const TALLY_HEIGHT = 300;
-/** The first dot lands here, and the last on beat three. */
+/** The first dot lands here, and the last on beat four. */
 const TALLY_START = 0.6;
-const TALLY_END = beats(3);
+const TALLY_END = beats(4);
 
 /** The largest dot size that fits `count` dots in the tally box. */
 const dotSize = (count: number) => {
@@ -86,7 +80,7 @@ const TallyCount = ({ count }: { readonly count: number }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const landed = Array.from({ length: count }).filter(
-    (_, i) => frame >= landsAt(i, count) * fps
+    (_, i) => frame >= landsAt(i, count) * fps,
   ).length;
   const squash = useSquash(TALLY_END, 0.16);
 
@@ -99,7 +93,7 @@ const TallyCount = ({ count }: { readonly count: number }) => {
           frame,
           [(TALLY_START - 0.15) * fps, TALLY_START * fps],
           [0, 1],
-          clamp
+          clamp,
         ),
         scale: `1 ${squash}`,
         transformOrigin: "left bottom",
@@ -137,7 +131,12 @@ export const Shifts = ({ shifts }: YearInReviewProps) => {
 
   return (
     <Scene id="shifts">
-      <Words text="You turned up for" delay={0.05} stagger={0.05} style={lead} />
+      <Words
+        text="You turned up for"
+        delay={0.05}
+        stagger={0.05}
+        style={lead}
+      />
       <div style={{ marginTop: 20 }}>
         <TallyCount count={shifts.completed} />
       </div>

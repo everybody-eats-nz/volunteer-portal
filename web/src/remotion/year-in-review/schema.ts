@@ -7,7 +7,7 @@ import { z } from "zod";
  * (dates are ISO strings).
  *
  * Optional stories are carried as empty arrays / nulls and the timeline skips
- * their scene, so a volunteer with no friends or no new badges still gets a
+ * their scene, so a volunteer with no friends or no new achievements still gets a
  * video that flows.
  */
 
@@ -56,13 +56,31 @@ export const yearInReviewSchema = z.object({
   crew: z.object({
     /** Other volunteers on the same nights at the same restaurant. */
     alongside: z.number().int().nonnegative(),
-    /** Friends they shared the most nights with (visible friends only). */
+    /** Friends they made this year: friend requests accepted either way. */
+    newFriends: z.number().int().nonnegative(),
+    /**
+     * The first few of those friends, in the order they were made, leaving
+     * out anyone who keeps their activity private.
+     */
+    newFriendFaces: z.array(
+      z.object({ name: z.string(), photoUrl: z.string().nullable() }),
+    ),
+    /**
+     * Their regular crew: the friends they shared the most nights with
+     * (visible friends only), and how those nights break down.
+     */
     friends: z.array(
       z.object({
         name: z.string(),
-        nights: z.number().int().positive(),
         photoUrl: z.string().nullable(),
-      })
+        nights: z.number().int().positive(),
+        /** Shared nights per month, January first. */
+        months: z.array(z.number().int().nonnegative()).length(12),
+        /** 0 = Sunday ... 6 = Saturday (NZ time). */
+        weekday: z.number().int().min(0).max(6),
+        /** The shift type they most often both worked that night. */
+        role: z.string().nullable(),
+      }),
     ),
   }),
   achievements: z.array(
@@ -70,7 +88,7 @@ export const yearInReviewSchema = z.object({
       name: z.string(),
       icon: z.string(),
       description: z.string(),
-    })
+    }),
   ),
   /** "Top X%" of volunteers by shifts this year, or null when not notable. */
   topPercent: z.number().int().min(1).max(100).nullable(),
@@ -79,14 +97,29 @@ export const yearInReviewSchema = z.object({
     serviceNights: z.number().int().nonnegative(),
     volunteers: z.number().int().nonnegative(),
     volunteerHours: z.number().int().nonnegative(),
-    events: z.array(
-      z.object({
-        name: z.string(),
-        date: z.string(),
-        location: z.string(),
-      })
-    ),
   }),
+  /**
+   * Their "mahi twin": the volunteer whose year was most like theirs among
+   * those at a different home restaurant. Kept close to anonymous, like
+   * Spotify's Audio Twin: their initials, never a name or a photo. Null
+   * without a home restaurant or anyone to match.
+   */
+  twin: z
+    .object({
+      /** "MS" for Mere Smith; null when they have no name on file. */
+      initials: z.string().nullable(),
+      /** Their home restaurant, never the volunteer's own. */
+      place: z.string(),
+      /** Their most-worked shift type this year. */
+      role: z.string(),
+      /** 0 = Sunday ... 6 = Saturday (NZ time). */
+      weekday: z.number().int().min(0).max(6),
+      busiestMonth: z.number().int().min(0).max(11),
+      shifts: z.number().int().positive(),
+      /** The year they first volunteered with Everybody Eats. */
+      since: z.number().int(),
+    })
+    .nullable(),
 });
 
 export type YearInReviewProps = z.infer<typeof yearInReviewSchema>;

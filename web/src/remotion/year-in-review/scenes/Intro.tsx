@@ -11,10 +11,10 @@ const LOGO_WIDTH = 250;
 const AVATAR = 150;
 const GREETING_MAX = 150;
 const GREETING_MIN = 104;
-/** Fraunces' average glyph width, generous so a wrap is never missed. */
-const GREETING_CHAR_WIDTH = 0.46;
-/** Seconds into the scene the year lands: beat two. */
-const YEAR_LANDS = beats(2);
+/** Figtree's average glyph width, generous so a wrap is never missed. */
+const GREETING_CHAR_WIDTH = 0.58;
+/** Seconds into the scene the year lands: beat three. */
+const YEAR_LANDS = beats(3);
 
 const Logo = () => (
   <Img
@@ -70,7 +70,12 @@ const Year = ({ year }: { readonly year: number }) => {
         delay={YEAR_LANDS - 0.55}
         style={{
           ...display(
-            fitFontSize(String(year), 440, layout.width - layout.gutter * 2, 0.55)
+            fitFontSize(
+              String(year),
+              440,
+              layout.width - layout.gutter * 2,
+              0.62,
+            ),
           ),
           color: colors.sun,
         }}
@@ -102,8 +107,8 @@ export const Intro = ({ firstName, photoUrl, year }: YearInReviewProps) => {
               GREETING_MAX,
               undefined,
               GREETING_CHAR_WIDTH,
-              GREETING_MIN
-            )
+              GREETING_MIN,
+            ),
           ),
           marginTop: 36,
         }}

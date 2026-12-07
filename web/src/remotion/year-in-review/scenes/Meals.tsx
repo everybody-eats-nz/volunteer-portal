@@ -31,8 +31,8 @@ const BAND_HEIGHT = Math.round((BAND_WIDTH / 1316) * 484);
 const BAND_LEFT = -40;
 /** The text starts just below the lowest drawing in the band. */
 const CONTENT_TOP = BAND_HEIGHT - 10;
-/** The count lands on beat three. */
-const COUNT_LANDS = beats(3);
+/** The count lands on beat four. */
+const COUNT_LANDS = beats(4);
 
 /** The line drawing inks itself in from the left, then drifts. */
 const Kawakawa = () => {

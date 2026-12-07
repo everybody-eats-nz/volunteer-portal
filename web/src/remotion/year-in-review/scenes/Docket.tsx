@@ -18,8 +18,8 @@ const PAPER_WIDTH = 780;
 const TEAR = 22;
 /** Seconds into the scene: the printer feeds the docket, then it's stamped. */
 const PRINT_FROM = 0.15;
-const PRINT_TO = beats(3.5);
-const STAMP_AT = beats(4);
+const PRINT_TO = beats(4.5);
+const STAMP_AT = beats(5);
 /** Lines of paper the printer feeds per jerk. */
 const FEED_STEPS = 16;
 
@@ -90,7 +90,7 @@ const PrintOut = ({ children }: { readonly children: ReactNode }) => {
     frame,
     [STAMP_AT * fps, STAMP_AT * fps + 2, STAMP_AT * fps + 6],
     [0, 14, 0],
-    clamp
+    clamp,
   );
 
   return (
@@ -205,10 +205,10 @@ export const Docket = (props: YearInReviewProps) => {
           width: PAPER_WIDTH + 100,
           height: 64,
           borderRadius: "22px 22px 30px 30px",
-          backgroundColor: colors.forest700,
+          backgroundColor: colors.forest500,
           position: "relative",
           zIndex: 1,
-          boxShadow: "0 10px 0 rgba(14, 42, 28, 0.25)",
+          boxShadow: "0 10px 0 rgba(0, 0, 0, 0.25)",
         }}
       >
         <div
@@ -234,7 +234,7 @@ export const Docket = (props: YearInReviewProps) => {
           marginTop: -18,
           padding: "0 40px 48px",
           // A drop-shadow filter follows the torn edge; box-shadow can't.
-          filter: "drop-shadow(0 16px 24px rgba(14, 42, 28, 0.16))",
+          filter: "drop-shadow(0 16px 24px rgba(0, 0, 0, 0.35))",
         }}
       >
         <PrintOut>
@@ -272,7 +272,10 @@ export const Docket = (props: YearInReviewProps) => {
               <Line label="Home kitchen" value={locations[0].name} />
             )}
             {achievements.length > 0 && (
-              <Line label="Badges" value={formatNumber(achievements.length)} />
+              <Line
+                label="Achievements"
+                value={formatNumber(achievements.length)}
+              />
             )}
             <Rule />
             <div style={{ textAlign: "center" }}>Ngā mihi for your mahi.</div>

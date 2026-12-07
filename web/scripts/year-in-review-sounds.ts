@@ -50,7 +50,7 @@ function biquad(
   input: Signal,
   type: "lowpass" | "highpass" | "bandpass",
   frequency: number | ((t: number) => number),
-  q = 0.707
+  q = 0.707,
 ): Signal {
   const out = new Float32Array(input.length);
   let x1 = 0;
@@ -116,7 +116,7 @@ function envelope(signal: Signal, attack: number, decay: number): Signal {
 function struck(
   frequency: number,
   partials: readonly (readonly [number, number, number])[],
-  seconds: number
+  seconds: number,
 ): Signal {
   const out = silence(seconds);
   for (const [ratio, amplitude, decay] of partials) {
@@ -144,7 +144,7 @@ const marimba = (frequency: number, seconds = 1.4) =>
       [3.9, 0.22, 0.12],
       [9.2, 0.06, 0.04],
     ],
-    seconds
+    seconds,
   );
 
 /** A ceramic plate's ring: bright, inharmonic partials. */
@@ -157,7 +157,7 @@ const ceramic = (frequency: number, seconds = 0.8) =>
       [2.37, 0.4, 0.1],
       [3.11, 0.25, 0.07],
     ],
-    seconds
+    seconds,
   );
 
 /** A small bell, for the coin-like medal flips. */
@@ -169,7 +169,7 @@ const ting = (frequency: number, seconds = 0.9) =>
       [2.76, 0.45, 0.2],
       [5.4, 0.2, 0.08],
     ],
-    seconds
+    seconds,
   );
 
 const midi = (note: number) => 440 * 2 ** ((note - 69) / 12);
@@ -201,7 +201,7 @@ function plateDown(): Signal {
     out,
     envelope(biquad(noise(0.08, 1), "lowpass", 400), 0.002, 0.02),
     0,
-    0.8
+    0.8,
   );
   mix(out, ceramic(1800), 0.004, 0.5);
   mix(out, ceramic(2650), 0.006, 0.25);
@@ -254,20 +254,20 @@ function confetti(): Signal {
     out,
     envelope(biquad(noise(0.1, 4), "bandpass", 900, 0.9), 0.001, 0.025),
     0,
-    1
+    1,
   );
   mix(
     out,
     envelope(biquad(noise(0.2, 5), "lowpass", 220), 0.002, 0.05),
     0,
-    0.6
+    0.6,
   );
   const next = random(6);
   for (let i = 0; i < 40; i++) {
     const grain = envelope(
       biquad(noise(0.03, 100 + i), "bandpass", 3000 + next() * 4000, 2),
       0.001,
-      0.008
+      0.008,
     );
     mix(out, grain, 0.05 + next() * 1.1, 0.25 * (1 - i / 40));
   }
@@ -305,7 +305,7 @@ function stamp(): Signal {
     out,
     envelope(biquad(noise(0.06, 8), "lowpass", 1200), 0.001, 0.012),
     0,
-    0.7
+    0.7,
   );
   mix(
     out,
@@ -315,10 +315,10 @@ function stamp(): Signal {
         [1, 1, 0.05],
         [2.3, 0.4, 0.03],
       ],
-      0.2
+      0.2,
     ),
     0,
-    0.3
+    0.3,
   );
   return out;
 }
@@ -326,64 +326,167 @@ function stamp(): Signal {
 // ---------------------------------------------------------------------------
 // Music
 
-const BPM = 92;
+/** Keep in step with `BPM` in src/remotion/year-in-review/timeline.ts. */
+const BPM = 120;
 const BEAT = 60 / BPM;
+const BAR = BEAT * 4;
 const MUSIC_SECONDS = 62;
 
+/** A four-on-the-floor kick: a sine dropping fast from a click to a thump. */
+function kick(): Signal {
+  const out = silence(0.45);
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SR;
+    const f = 48 + 110 * Math.exp(-t / 0.03);
+    phase += (2 * Math.PI * f) / SR;
+    out[i] = Math.sin(phase) * Math.exp(-t / 0.16);
+  }
+  mix(
+    out,
+    envelope(biquad(noise(0.01, 77), "highpass", 3000), 0.0005, 0.003),
+    0,
+    0.4,
+  );
+  return out;
+}
+
+/** A clap: three quick bursts of band-passed noise, then a short tail. */
+function clap(seed: number): Signal {
+  const out = silence(0.3);
+  for (const [at, gain] of [
+    [0, 0.7],
+    [0.011, 0.8],
+    [0.023, 1],
+  ] as const) {
+    mix(out, envelope(noise(0.012, seed + at * 1000), 0.0005, 0.004), at, gain);
+  }
+  mix(out, envelope(noise(0.25, seed + 9), 0.001, 0.07), 0.023, 0.6);
+  return biquad(biquad(out, "bandpass", 1400, 0.9), "highpass", 500);
+}
+
+/** A hi-hat: high-passed noise, `decay` long. */
+const hat = (seed: number, decay: number) =>
+  envelope(biquad(noise(decay * 5, seed), "highpass", 8000), 0.001, decay);
+
+/** A saw wave built from partials, so it stays clean of aliasing. */
+function saw(frequency: number, seconds: number, detune = 0): Signal {
+  const out = silence(seconds);
+  const f = frequency * 2 ** (detune / 1200);
+  for (let n = 1; n <= 12 && f * n < SR * 0.45; n++) {
+    const w = (2 * Math.PI * f * n) / SR;
+    const a = 1 / n;
+    for (let i = 0; i < out.length; i++) out[i] += Math.sin(w * i) * a;
+  }
+  return out;
+}
+
 /**
- * A gentle bed to sit under the sound effects: broken marimba chords over a
- * soft bass, and a shaker that comes in after the first phrase. D major,
- * I-vi-IV-V, one chord per bar.
+ * How far the chords duck at time `t`: down to a quarter on every kick,
+ * swelling back before the next. The pump is the beat you can see.
+ */
+const pump = (t: number) => {
+  const sinceKick = t % BEAT;
+  return 1 - 0.75 * Math.exp(-sinceKick / 0.09);
+};
+
+/**
+ * An upbeat house-pop bed that pulses with the visuals: four-on-the-floor
+ * kick, claps on two and four, offbeat hats and bass, and wide saw chords
+ * that duck on every kick. D major, vi-IV-I-V (Bm G D A), one chord a bar.
+ * The kick drops out for a bar at the halfway lift. Scenes cut on the beat
+ * whatever their order, so no section is tied to a scene.
  */
 function music(): Signal {
   const out = silence(MUSIC_SECONDS);
   const chords = [
-    { root: 50, notes: [62, 66, 69, 74] }, // D
-    { root: 47, notes: [62, 66, 71, 74] }, // Bm
-    { root: 43, notes: [62, 67, 71, 74] }, // G
-    { root: 45, notes: [61, 64, 69, 73] }, // A
+    { root: 47, notes: [59, 62, 66, 71] }, // Bm
+    { root: 43, notes: [59, 62, 67, 71] }, // G
+    { root: 50, notes: [57, 62, 66, 69] }, // D
+    { root: 45, notes: [57, 61, 64, 69] }, // A
   ];
-  // Up and back down the chord, in eighth notes.
-  const pattern = [0, 1, 2, 3, 2, 1, 2, 1];
-  const bars = Math.ceil(MUSIC_SECONDS / (BEAT * 4));
-  const next = random(9);
+  const bars = Math.ceil(MUSIC_SECONDS / BAR);
+  const LIFT = 16;
+  const kickHit = kick();
 
+  const pad = silence(MUSIC_SECONDS);
   for (let bar = 0; bar < bars; bar++) {
     const chord = chords[bar % chords.length];
-    const barStart = bar * BEAT * 4;
-    pattern.forEach((step, i) => {
-      // A little human unevenness in time and touch.
-      const at = barStart + (i * BEAT) / 2 + (next() - 0.5) * 0.012;
-      const accent = i % 2 === 0 ? 1 : 0.7;
-      mix(out, marimba(midi(chord.notes[step]), 1.2), at, 0.16 * accent);
-    });
-    // Soft bass on beats one and three.
-    for (const beat of [0, 2]) {
-      const bass = struck(
-        midi(chord.root),
-        [
-          [1, 1, 0.9],
-          [2, 0.25, 0.4],
-        ],
-        BEAT * 2
-      );
-      for (let i = 0; i < 400; i++) bass[i] *= i / 400;
-      mix(out, bass, barStart + beat * BEAT, 0.22);
-    }
-    // The shaker joins after the first phrase.
-    if (bar >= 4) {
-      for (let i = 0; i < 8; i++) {
-        const hit = envelope(
-          biquad(noise(0.06, 1000 + bar * 8 + i), "highpass", 7000),
-          0.004,
-          i % 2 === 1 ? 0.02 : 0.012
-        );
-        mix(out, hit, barStart + (i * BEAT) / 2, i % 2 === 1 ? 0.05 : 0.025);
+    const barStart = bar * BAR;
+    const full = bar >= 1 && bar !== LIFT;
+
+    // Chords: two detuned saws a note, held for the bar.
+    for (const note of chord.notes) {
+      for (const detune of [-9, 9]) {
+        const voice = saw(midi(note), BAR + 0.05, detune);
+        for (let i = 0; i < voice.length; i++) {
+          const t = i / SR;
+          voice[i] *=
+            Math.min(1, t / 0.01) * Math.min(1, (BAR + 0.05 - t) / 0.05);
+        }
+        mix(pad, voice, barStart, 0.05);
       }
     }
+
+    for (let beat = 0; beat < 4; beat++) {
+      const at = barStart + beat * BEAT;
+      if (full) mix(out, kickHit, at, 0.95);
+      if (beat % 2 === 1) mix(out, clap(500 + bar * 4 + beat), at, 0.45);
+      // Offbeat open hat, and from the second phrase a 16th closed hat.
+      mix(out, hat(900 + bar * 4 + beat, 0.06), at + BEAT / 2, 0.2);
+      if (bar >= 8) {
+        for (const sixteenth of [0.25, 0.75]) {
+          mix(
+            out,
+            hat(2000 + bar * 8 + beat * 2 + sixteenth * 4, 0.015),
+            at + BEAT * sixteenth,
+            0.08,
+          );
+        }
+      }
+      // Offbeat bass, the house bounce.
+      if (bar >= 1) {
+        const bass = biquad(saw(midi(chord.root), BEAT * 0.45), "lowpass", 600);
+        envelope(bass, 0.004, 0.12);
+        mix(out, bass, at + BEAT / 2, 0.32);
+      }
+    }
+
+    // A bright arpeggio over the chords from the second phrase.
+    if (bar >= 4) {
+      const arp = [0, 1, 2, 3, 2, 3, 1, 2];
+      arp.forEach((step, i) => {
+        const note = chord.notes[step] + 12;
+        mix(
+          out,
+          marimba(midi(note), 0.5),
+          barStart + (i * BEAT) / 2,
+          i % 2 === 0 ? 0.09 : 0.06,
+        );
+      });
+    }
+
+    // A rising noise sweep into the bar after the lift.
+    if (bar === LIFT) {
+      const sweep = noise(BAR, 4242);
+      for (let i = 0; i < sweep.length; i++)
+        sweep[i] *= (i / sweep.length) ** 2;
+      mix(
+        out,
+        biquad(sweep, "bandpass", (t) => 400 + (t / BAR) * 6000, 1.2),
+        barStart,
+        0.25,
+      );
+    }
   }
-  // Take the edge off the top end so it sits back in the mix.
-  return biquad(out, "lowpass", 5500);
+
+  // The chords open up from a filtered intro, pumping on every kick.
+  const opened = biquad(pad, "lowpass", (t) => Math.min(4200, 900 + t * 1600));
+  for (let i = 0; i < opened.length; i++) out[i] += opened[i] * pump(i / SR);
+
+  // Gentle tape-style saturation glues the mix and tames peaks.
+  for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 1.2);
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -391,7 +494,7 @@ function music(): Signal {
 function writeWav(file: string, signal: Signal) {
   const data = Buffer.alloc(signal.length * 2);
   signal.forEach((v, i) =>
-    data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), i * 2)
+    data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), i * 2),
   );
   const header = Buffer.alloc(44);
   header.write("RIFF", 0);
@@ -415,7 +518,7 @@ function ffmpegPath() {
   const pkg = `@remotion/compositor-${process.platform}-${process.arch}`;
   return path.join(
     path.dirname(require.resolve(`${pkg}/package.json`)),
-    "ffmpeg"
+    "ffmpeg",
   );
 }
 
@@ -451,7 +554,7 @@ try {
         name === "music" ? "80k" : "96k",
         path.join(OUT, `${name}.mp3`),
       ],
-      { env: { ...process.env, DYLD_LIBRARY_PATH: path.dirname(ffmpeg) } }
+      { env: { ...process.env, DYLD_LIBRARY_PATH: path.dirname(ffmpeg) } },
     );
     console.log(`${name}.mp3`);
   }

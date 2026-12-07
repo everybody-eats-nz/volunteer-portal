@@ -8,7 +8,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { formatNumber, layout, sceneColors } from "../theme";
+import { formatNumber, layout, sceneBackground, sceneColors } from "../theme";
+import { SceneBackground } from "./background";
 import { italic } from "./type";
 import type { SceneId } from "../timeline";
 
@@ -46,9 +47,12 @@ export const Scene = ({
 }) => {
   const { fps } = useVideoConfig();
   const { background, color } = sceneColors[id];
+  const moving = sceneBackground[id];
 
   return (
     <AbsoluteFill style={{ backgroundColor: background, color }}>
+      {/* Already rising as the scene flicks up, under everything else. */}
+      {moving && <SceneBackground background={moving} />}
       <Sequence from={Math.round(reveal * fps)} layout="none">
         {backdrop && (
           <AbsoluteFill style={{ overflow: "hidden" }}>{backdrop}</AbsoluteFill>
@@ -68,20 +72,19 @@ export const Scene = ({
 };
 
 /**
- * How far Fraunces italic ink leans past its advance. It varies by glyph (a
- * "d" leans further than an "a"); this middle value centres the names tried
- * to within a few pixels, where they sat up to 15px right before.
+ * How far italic ink leans past its advance, so a centred line ending in
+ * italics still sits centred. It varies by glyph; this is a middle value.
  */
-const ITALIC_NUDGE = "0.1em";
+const ITALIC_NUDGE = "0.04em";
 
-/** A run of display text; `{ italic }` runs are set in Fraunces italic. */
+/** A run of display text; `{ italic }` runs are set in italic. */
 export type Segment = string | { readonly italic: string };
 
 /**
  * Display type that rises word by word out of a mask, so a short line lands
  * with weight. Words keep their own kerning; the mask leaves room for
- * Fraunces' descenders and macrons. Pass segments to set a phrase in
- * italic, the way the marketing site's headlines do:
+ * descenders and macrons. Pass segments to set a phrase in
+ * italic, the way Wrapped's headlines do:
  * `["Kia ora,", { italic: "Aroha" }]`.
  */
 export const Words = ({
@@ -100,7 +103,7 @@ export const Words = ({
   const words = (typeof text === "string" ? [text] : text).flatMap((segment) =>
     typeof segment === "string"
       ? segment.split(" ").map((word) => ({ word, slanted: false }))
-      : segment.italic.split(" ").map((word) => ({ word, slanted: true }))
+      : segment.italic.split(" ").map((word) => ({ word, slanted: true })),
   );
 
   return (
@@ -111,7 +114,7 @@ export const Words = ({
           frame,
           [start, start + 0.55 * fps],
           [0, 1],
-          { ...clamp, easing: easeOut }
+          { ...clamp, easing: easeOut },
         );
         return (
           <Fragment key={`${word}-${i}`}>
@@ -175,7 +178,7 @@ export const Rise = ({
           frame,
           [start, start + 0.7 * fps],
           [`0px ${distance}px`, "0px 0px"],
-          { ...clamp, easing: easeOut }
+          { ...clamp, easing: easeOut },
         ),
         ...style,
       }}
@@ -185,7 +188,7 @@ export const Rise = ({
   );
 };
 
-/** Springs up into place, for badges and avatars. Never from nothing. */
+/** Springs up into place, for avatars and the like. Never from nothing. */
 export const Pop = ({
   delay = 0,
   children,
@@ -237,7 +240,7 @@ export const CountUp = ({
     interpolate(frame, [delay * fps, (delay + duration) * fps], [0, value], {
       ...clamp,
       easing: easeOut,
-    })
+    }),
   );
 
   return (
@@ -280,7 +283,7 @@ export const Grow = ({
     frame,
     [delay * fps, (delay + 0.7) * fps],
     [0, 1],
-    { ...clamp, easing: easeOut }
+    { ...clamp, easing: easeOut },
   );
 
   return (
@@ -313,7 +316,7 @@ export const Drift = ({
         translate: interpolate(
           frame,
           [0, durationInFrames],
-          ["0px 0px", `${-pixels}px 0px`]
+          ["0px 0px", `${-pixels}px 0px`],
         ),
         ...style,
       }}

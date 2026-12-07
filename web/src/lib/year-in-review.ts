@@ -47,6 +47,15 @@ export function nightKey(date: Date, location: string | null): string {
   return `${formatInNZT(date, "yyyy-MM-dd")}|${location ?? ""}`;
 }
 
+/**
+ * The NZ calendar day a {@link nightKey} is on: its month (0 = January)
+ * and weekday (0 = Sunday).
+ */
+export function nightDay(key: string): { month: number; weekday: number } {
+  const [y, m, d] = key.slice(0, key.indexOf("|")).split("-").map(Number);
+  return { month: m - 1, weekday: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
+}
+
 /** Counts by name, busiest first, ties broken alphabetically. */
 export function rankByCount(names: Iterable<string>): Ranked[] {
   const counts = new Map<string, number>();
@@ -135,12 +144,242 @@ export function rankFriendsByNights<T extends { id: string }>(
     .slice(0, limit);
 }
 
+/** One shift another volunteer worked on one of the volunteer's nights. */
+export type SharedShift = { userId: string; night: string; role: string };
+
+/** How a regular's shared nights break down. */
+export type SharedNights = {
+  nights: number;
+  /** Shared nights per month, January first. */
+  months: number[];
+  /** The weekday they most often shared, 0 = Sunday (NZ time). */
+  weekday: number;
+  /** The shift type they most often both worked on a shared night. */
+  role: string | null;
+  /** Shared nights they both worked {@link SharedNights.role}. */
+  roleNights: number;
+};
+
+/**
+ * The volunteer's regular crew: friends ranked by shared nights (see
+ * {@link rankFriendsByNights}), each with when they shared them and the
+ * shift type they most often worked side by side. `myRoles` maps each of
+ * the volunteer's nights to the shift types they worked that night.
+ */
+export function describeRegulars<T extends { id: string }>(
+  friends: T[],
+  shared: SharedShift[],
+  myRoles: Map<string, Set<string>>,
+  limit = 3,
+): (T & SharedNights)[] {
+  return rankFriendsByNights(friends, shared, limit).map((friend) => {
+    const rows = shared.filter((row) => row.userId === friend.id);
+    const nights = [...new Set(rows.map((row) => row.night))];
+    const months = Array<number>(12).fill(0);
+    const weekdays = Array<number>(7).fill(0);
+    for (const night of nights) {
+      const { month, weekday } = nightDay(night);
+      months[month]++;
+      weekdays[weekday]++;
+    }
+    // The nights each shift type had both of them on it.
+    const nightsByRole = new Map<string, Set<string>>();
+    for (const row of rows) {
+      if (!myRoles.get(row.night)?.has(row.role)) continue;
+      const set = nightsByRole.get(row.role) ?? new Set<string>();
+      nightsByRole.set(row.role, set.add(row.night));
+    }
+    const [top] = [...nightsByRole]
+      .map(([name, set]) => ({ name, count: set.size }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    return {
+      ...friend,
+      months,
+      weekday: weekdays.indexOf(Math.max(...weekdays)),
+      role: top?.name ?? null,
+      roleNights: top?.count ?? 0,
+    };
+  });
+}
+
 /** First name for the greeting, falling back gracefully. */
 export function greetingName(user: {
   firstName: string | null;
   name: string | null;
 }): string {
+  return user.firstName?.trim() || user.name?.trim().split(/\s+/)[0] || "there";
+}
+
+/**
+ * Up to two initials ("MS" for Mere Smith) from the first and last names,
+ * falling back to the full name's first and last words, or null with no
+ * name at all.
+ */
+export function initialsOf(user: {
+  firstName: string | null;
+  lastName: string | null;
+  name: string | null;
+}): string | null {
+  const words = [user.firstName, user.lastName]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part));
+  const parts =
+    words.length > 0 ? words : (user.name?.trim().split(/\s+/) ?? []);
+  const named = parts.filter(Boolean);
+  if (named.length === 0) return null;
+  const first = named[0];
+  const last = named.length > 1 ? named[named.length - 1] : "";
+  return (Array.from(first)[0] + (Array.from(last)[0] ?? "")).toUpperCase();
+}
+
+/**
+ * One volunteer's year in the shape twins are compared on. `months` is
+ * January first; `weekdays` Sunday first (NZ time).
+ */
+export type VolunteerYearShape = {
+  userId: string;
+  shifts: number;
+  roles: Map<string, number>;
+  weekdays: number[];
+  months: number[];
+};
+
+/** Cosine similarity of two count vectors; 0 when either is empty. */
+function cosine(a: number[], b: number[]): number {
+  let dot = 0;
+  let aa = 0;
+  let bb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    aa += a[i] * a[i];
+    bb += b[i] * b[i];
+  }
+  return aa === 0 || bb === 0 ? 0 : dot / Math.sqrt(aa * bb);
+}
+
+function roleVectors(
+  a: Map<string, number>,
+  b: Map<string, number>,
+): [number[], number[]] {
+  const names = [...new Set([...a.keys(), ...b.keys()])];
+  return [names.map((n) => a.get(n) ?? 0), names.map((n) => b.get(n) ?? 0)];
+}
+
+/**
+ * How alike two volunteers' years were, 0 to 1: the mahi they did, the
+ * nights of the week they came in, the months they were busy, and how many
+ * shifts they did. Shares, not totals, so a regular and a newcomer with the
+ * same habits still match on habits.
+ */
+export function twinSimilarity(
+  a: VolunteerYearShape,
+  b: VolunteerYearShape,
+): number {
+  const shifts = Math.min(a.shifts, b.shifts) / Math.max(a.shifts, b.shifts, 1);
   return (
-    user.firstName?.trim() || user.name?.trim().split(/\s+/)[0] || "there"
+    0.4 * cosine(...roleVectors(a.roles, b.roles)) +
+    0.3 * cosine(a.weekdays, b.weekdays) +
+    0.15 * cosine(a.months, b.months) +
+    0.15 * shifts
+  );
+}
+
+/**
+ * The candidate whose year was most like `me`'s, or null when there's no
+ * one to match. Ties go to the closer shift count, then the lower id, so
+ * the same data always picks the same twin.
+ */
+export function findTwin<T extends VolunteerYearShape>(
+  me: VolunteerYearShape,
+  candidates: T[],
+): T | null {
+  const ranked = candidates
+    .filter((c) => c.userId !== me.userId && c.shifts > 0)
+    .map((twin) => ({
+      twin,
+      // Rounded so float noise never decides a tie.
+      score: Math.round(twinSimilarity(me, twin) * 1e6),
+      gap: Math.abs(twin.shifts - me.shifts),
+    }))
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        a.gap - b.gap ||
+        a.twin.userId.localeCompare(b.twin.userId),
+    );
+  return ranked[0]?.twin ?? null;
+}
+
+/** Completed shifts for one volunteer, restaurant, role, weekday and month. */
+export type YearShapeRow = {
+  userId: string;
+  location: string | null;
+  role: string;
+  /** 0 = Sunday (NZ time). */
+  weekday: number;
+  /** 0 = January (NZ time). */
+  month: number;
+  shifts: number;
+};
+
+export type VolunteerYear = VolunteerYearShape & {
+  /** Their most-worked restaurant, or null with no location on record. */
+  home: string | null;
+  topRole: string;
+  favouriteWeekday: number;
+  busiestMonth: number;
+};
+
+/** The key with the highest count; ties go alphabetically. */
+function topOf(counts: Map<string, number>): string | null {
+  const [top] = [...counts].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  );
+  return top?.[0] ?? null;
+}
+
+/** Folds grouped shift counts into one year per volunteer. */
+export function volunteerYears(
+  rows: YearShapeRow[],
+): Map<string, VolunteerYear> {
+  const shapes = new Map<
+    string,
+    VolunteerYearShape & { locations: Map<string, number> }
+  >();
+  for (const row of rows) {
+    let shape = shapes.get(row.userId);
+    if (!shape) {
+      shape = {
+        userId: row.userId,
+        shifts: 0,
+        roles: new Map(),
+        weekdays: Array<number>(7).fill(0),
+        months: Array<number>(12).fill(0),
+        locations: new Map(),
+      };
+      shapes.set(row.userId, shape);
+    }
+    shape.shifts += row.shifts;
+    shape.roles.set(row.role, (shape.roles.get(row.role) ?? 0) + row.shifts);
+    shape.weekdays[row.weekday] += row.shifts;
+    shape.months[row.month] += row.shifts;
+    if (row.location) {
+      shape.locations.set(
+        row.location,
+        (shape.locations.get(row.location) ?? 0) + row.shifts,
+      );
+    }
+  }
+  return new Map(
+    [...shapes].map(([userId, { locations, ...shape }]) => [
+      userId,
+      {
+        ...shape,
+        home: topOf(locations),
+        topRole: topOf(shape.roles) ?? "",
+        favouriteWeekday: indexOfMax(shape.weekdays),
+        busiestMonth: indexOfMax(shape.months),
+      },
+    ]),
   );
 }

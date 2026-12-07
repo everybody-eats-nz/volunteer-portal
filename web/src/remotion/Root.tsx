@@ -63,10 +63,39 @@ export const RemotionRoot = () => (
       ],
       crew: {
         alongside: 142,
+        newFriends: 6,
+        newFriendFaces: [
+          { name: "Aroha", photoUrl: null },
+          { name: "Wiremu", photoUrl: null },
+          { name: "Priya", photoUrl: null },
+          { name: "Josh", photoUrl: null },
+          { name: "Lena", photoUrl: null },
+        ],
         friends: [
-          { name: "Mere", nights: 9, photoUrl: null },
-          { name: "Sam", nights: 6, photoUrl: null },
-          { name: "Tama", nights: 4, photoUrl: null },
+          {
+            name: "Mere",
+            photoUrl: null,
+            nights: 9,
+            months: [0, 1, 2, 1, 0, 1, 2, 0, 1, 0, 1, 0],
+            weekday: 4,
+            role: "Kitchen Prep",
+          },
+          {
+            name: "Sam",
+            photoUrl: null,
+            nights: 6,
+            months: [0, 0, 0, 1, 1, 2, 0, 0, 1, 1, 0, 0],
+            weekday: 4,
+            role: "Front of House",
+          },
+          {
+            name: "Tama",
+            photoUrl: null,
+            nights: 4,
+            months: [2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0],
+            weekday: 2,
+            role: null,
+          },
         ],
       },
       achievements: [
@@ -102,28 +131,15 @@ export const RemotionRoot = () => (
         serviceNights: 412,
         volunteers: 640,
         volunteerHours: 9870,
-        events: [
-          {
-            name: "Matariki Hākari",
-            date: "2026-07-10",
-            location: "Wellington",
-          },
-          {
-            name: "Winter Warmer Fundraiser",
-            date: "2026-08-14",
-            location: "Glen Innes",
-          },
-          {
-            name: "Pay It Forward Gala",
-            date: "2026-09-25",
-            location: "Onehunga",
-          },
-          {
-            name: "Christmas Kai",
-            date: "2026-12-18",
-            location: "Wellington",
-          },
-        ],
+      },
+      twin: {
+        initials: "HW",
+        place: "Wellington",
+        role: "Kitchen Prep",
+        weekday: 4,
+        busiestMonth: 5,
+        shifts: 36,
+        since: 2023,
       },
     }}
   />

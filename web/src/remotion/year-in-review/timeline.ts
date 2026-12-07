@@ -3,8 +3,12 @@ import type { YearInReviewProps } from "./schema";
 export const FPS = 30;
 
 /** The music bed's tempo (`scripts/year-in-review-sounds.ts`). */
-export const BPM = 92;
-/** One beat, in seconds. Scene lengths are whole beats so every cut lands on one. */
+export const BPM = 120;
+/**
+ * One beat, in seconds: half a second, exactly 15 frames at 30 fps, so
+ * every beat falls on a frame. Scene lengths are whole beats so every cut
+ * lands on one.
+ */
 export const BEAT = 60 / BPM;
 /** Seconds for `n` beats. */
 export const beats = (n: number) => n * BEAT;
@@ -23,6 +27,8 @@ export type SceneId =
   | "rhythm"
   | "roles"
   | "crew"
+  | "regulars"
+  | "twin"
   | "achievements"
   | "topPercent"
   | "together"
@@ -32,25 +38,29 @@ export type SceneId =
 /**
  * The scenes this volunteer's video plays, in order, and how many beats
  * each gets. Stories with nothing to say (no friends on shift, no new
- * badges) are left out rather than shown empty, and the video gets shorter.
+ * achievements) are left out rather than shown empty, and the video gets shorter.
  */
 function sceneBeats(
-  props: YearInReviewProps
+  props: YearInReviewProps,
 ): { id: SceneId; beats: number }[] {
   const scenes: { id: SceneId; beats: number; show: boolean }[] = [
-    { id: "intro", beats: 6, show: true },
-    { id: "shifts", beats: 8, show: true },
-    { id: "meals", beats: 7, show: props.impact.mealsServed > 0 },
-    { id: "rhythm", beats: 8, show: true },
-    { id: "roles", beats: 8, show: props.roles.length > 0 },
-    { id: "crew", beats: 7, show: props.crew.alongside > 0 },
-    { id: "achievements", beats: 8, show: props.achievements.length > 0 },
-    { id: "topPercent", beats: 6, show: props.topPercent !== null },
-    { id: "together", beats: 9, show: true },
-    { id: "docket", beats: 9, show: true },
-    { id: "outro", beats: 6, show: true },
+    { id: "intro", beats: 8, show: true },
+    { id: "shifts", beats: 10, show: true },
+    { id: "meals", beats: 9, show: props.impact.mealsServed > 0 },
+    { id: "rhythm", beats: 10, show: true },
+    { id: "roles", beats: 10, show: props.roles.length > 0 },
+    { id: "crew", beats: 8, show: props.crew.alongside > 0 },
+    { id: "regulars", beats: 8, show: props.crew.friends.length > 0 },
+    { id: "twin", beats: 12, show: props.twin !== null },
+    { id: "achievements", beats: 10, show: props.achievements.length > 0 },
+    { id: "topPercent", beats: 8, show: props.topPercent !== null },
+    { id: "together", beats: 8, show: true },
+    { id: "docket", beats: 11, show: true },
+    { id: "outro", beats: 8, show: true },
   ];
-  return scenes.filter((s) => s.show).map(({ id, beats: b }) => ({ id, beats: b }));
+  return scenes
+    .filter((s) => s.show)
+    .map(({ id, beats: b }) => ({ id, beats: b }));
 }
 
 /**
@@ -59,7 +69,7 @@ function sceneBeats(
  * but the last also plays on under the next one's push.
  */
 export function getScenes(
-  props: YearInReviewProps
+  props: YearInReviewProps,
 ): { id: SceneId; durationInFrames: number }[] {
   const scenes = sceneBeats(props);
   let total = 0;
