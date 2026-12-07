@@ -1,3 +1,9 @@
+## [0.214.2] - 2026-12-07
+
+### Changes
+- perf(year-in-review): encode at CRF 31 to keep the grainy video under 50 MB ([#1469](https://github.com/everybody-eats-nz/volunteer-portal/pull/1469)) by @malinmalliyawadu
+
+
 ## [0.214.1] - 2026-12-07
 
 ### Changes
