@@ -1,3 +1,9 @@
+## [0.214.0] - 2026-12-07
+
+### Changes
+- feat(year-in-review): Wrapped 2026 restyle with shader backgrounds, regulars and twin avatars ([#1468](https://github.com/everybody-eats-nz/volunteer-portal/pull/1468)) by @malinmalliyawadu
+
+
 ## [0.213.6] - 2026-12-06
 
 ### Changes
