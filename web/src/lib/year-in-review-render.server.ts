@@ -158,6 +158,8 @@ export type BatchStatus = {
   queueing: boolean;
 };
 
+// In-process guard: the web runs as a single container (see the render queue
+// below), so one flag is enough to stop two batches queuing at once.
 let queueing: Promise<void> | null = null;
 
 /** Where a year's videos are up to, for the admin page. */
@@ -187,8 +189,9 @@ export async function getBatchStatus(year: number): Promise<BatchStatus> {
  * work through them. "missing" skips people who already have a finished
  * video; "all" renders those again too. Anyone already queued or rendering
  * is left alone. Returns false when a batch is already being queued.
- * Building each person's numbers takes a moment, so this runs after the
- * response and the page polls {@link getBatchStatus}.
+ * Building each person's numbers takes a moment, so this runs in the
+ * background (the container is long-lived) and the page polls
+ * {@link getBatchStatus}.
  */
 export function startBatch(year: number, mode: BatchMode): boolean {
   if (queueing) return false;
@@ -236,7 +239,11 @@ export async function getVideoJob(
   );
 }
 
-/** The finished file's location, when there is one. */
+/**
+ * The finished file's location, when there is one. A video being rendered
+ * again (a batch regenerate, new numbers) keeps serving its previous file
+ * until the new one replaces it, so shared links and downloads keep working.
+ */
 export async function getReadyVideoPath(
   userId: string,
   year: number,
@@ -245,7 +252,7 @@ export async function getReadyVideoPath(
     where: { userId_year: { userId, year } },
     select: { status: true, storagePath: true },
   });
-  return job?.status === "READY" ? job.storagePath : null;
+  return job?.storagePath ?? null;
 }
 
 /** True while there's queued (or abandoned) work for the loop to pick up. */

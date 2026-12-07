@@ -162,7 +162,7 @@ function BatchGenerate({ year }: { readonly year: number }) {
       // Poll while videos are being made.
       refreshInterval: (latest) =>
         latest && (latest.queued + latest.rendering > 0 || latest.queueing)
-          ? 3000
+          ? 5000
           : 0,
     },
   );
@@ -177,7 +177,7 @@ function BatchGenerate({ year }: { readonly year: number }) {
     if (
       mode === "all" &&
       !window.confirm(
-        `Render everyone's ${year} video again? Videos that are already finished stay available until their new one is ready.`,
+        `Render everyone's ${year} video again? Finished videos can still be downloaded until their new one is ready, but people opening their page see it generating again.`,
       )
     ) {
       return;
