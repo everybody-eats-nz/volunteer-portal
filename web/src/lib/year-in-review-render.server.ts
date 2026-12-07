@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import type { Prisma, YearInReviewVideo } from "@/generated/client";
-import { getVolunteerYearInReview } from "@/lib/year-in-review.server";
+import {
+  getVolunteerYearInReview,
+  listYearInReviewPeople,
+} from "@/lib/year-in-review.server";
 import {
   deleteVideo,
   saveVideo,
@@ -65,7 +68,7 @@ export function hashProps(props: YearInReviewProps): string {
 export function canReuse(
   job: Pick<YearInReviewVideo, "status" | "propsHash" | "renderedAt">,
   hash: string,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): boolean {
   if (job.status === "FAILED") return false;
   if (job.propsHash === hash) return true;
@@ -77,7 +80,7 @@ export function canReuse(
 }
 
 async function withQueuePosition(
-  job: YearInReviewVideo | null
+  job: YearInReviewVideo | null,
 ): Promise<VideoJob | null> {
   if (!job) return null;
   const ahead =
@@ -103,7 +106,8 @@ async function withQueuePosition(
  */
 export async function requestVideo(
   userId: string,
-  year: number
+  year: number,
+  { force = false }: { force?: boolean } = {},
 ): Promise<VideoJob | null> {
   const props = await getVolunteerYearInReview(userId, year);
   if (!props) return null;
@@ -112,7 +116,7 @@ export async function requestVideo(
   const existing = await prisma.yearInReviewVideo.findUnique({
     where: { userId_year: { userId, year } },
   });
-  if (existing && canReuse(existing, hash)) {
+  if (existing && !force && canReuse(existing, hash)) {
     return withQueuePosition(existing);
   }
 
@@ -137,22 +141,105 @@ export async function requestVideo(
   return withQueuePosition(job);
 }
 
+export type BatchMode =
+  /** People with no finished video yet (new, or the last render failed). */
+  | "missing"
+  /** Everyone, including people who already have a video. */
+  | "all";
+
+export type BatchStatus = {
+  /** People with a video for the year. */
+  people: number;
+  ready: number;
+  queued: number;
+  rendering: number;
+  failed: number;
+  /** True while a batch is still working out who to queue. */
+  queueing: boolean;
+};
+
+let queueing: Promise<void> | null = null;
+
+/** Where a year's videos are up to, for the admin page. */
+export async function getBatchStatus(year: number): Promise<BatchStatus> {
+  const [people, groups] = await Promise.all([
+    listYearInReviewPeople(year),
+    prisma.yearInReviewVideo.groupBy({
+      by: ["status"],
+      where: { year },
+      _count: true,
+    }),
+  ]);
+  const count = (status: string) =>
+    groups.find((g) => g.status === status)?._count ?? 0;
+  return {
+    people: people.length,
+    ready: count("READY"),
+    queued: count("QUEUED"),
+    rendering: count("RENDERING"),
+    failed: count("FAILED"),
+    queueing: queueing !== null,
+  };
+}
+
+/**
+ * Queues videos for everyone with one for `year`, then lets the render loop
+ * work through them. "missing" skips people who already have a finished
+ * video; "all" renders those again too. Anyone already queued or rendering
+ * is left alone. Returns false when a batch is already being queued.
+ * Building each person's numbers takes a moment, so this runs after the
+ * response and the page polls {@link getBatchStatus}.
+ */
+export function startBatch(year: number, mode: BatchMode): boolean {
+  if (queueing) return false;
+  queueing = (async () => {
+    try {
+      const [userIds, existing] = await Promise.all([
+        listYearInReviewPeople(year),
+        prisma.yearInReviewVideo.findMany({
+          where: { year },
+          select: { userId: true, status: true },
+        }),
+      ]);
+      const status = new Map(existing.map((v) => [v.userId, v.status]));
+      for (const userId of userIds) {
+        const current = status.get(userId);
+        if (current === "QUEUED" || current === "RENDERING") continue;
+        if (mode === "missing" && current === "READY") continue;
+        try {
+          const job = await requestVideo(userId, year, {
+            force: mode === "all",
+          });
+          if (job) void drainRenderQueue();
+        } catch (error) {
+          console.error(`Couldn't queue a video for ${userId}`, error);
+        }
+      }
+    } catch (error) {
+      console.error("Everybody Eats, Served batch stopped", error);
+    } finally {
+      queueing = null;
+    }
+  })();
+  return true;
+}
+
 /** Where a video is up to, without changing anything. */
 export async function getVideoJob(
   userId: string,
-  year: number
+  year: number,
 ): Promise<VideoJob | null> {
   return withQueuePosition(
     await prisma.yearInReviewVideo.findUnique({
       where: { userId_year: { userId, year } },
-    })
+    }),
   );
 }
 
 /** The finished file's location, when there is one. */
 export async function getReadyVideoPath(
   userId: string,
-  year: number
+  year: number,
 ): Promise<string | null> {
   const job = await prisma.yearInReviewVideo.findUnique({
     where: { userId_year: { userId, year } },
@@ -271,7 +358,7 @@ async function renderNextJob(): Promise<boolean> {
         status: "FAILED",
         error: String(error instanceof Error ? error.message : error).slice(
           0,
-          500
+          500,
         ),
       },
     });
@@ -284,7 +371,7 @@ async function renderNextJob(): Promise<boolean> {
 async function renderVideo(
   props: YearInReviewProps,
   outputLocation: string,
-  onPercent: (percent: number) => void
+  onPercent: (percent: number) => void,
 ) {
   // Loaded on first render only: it's large and server-only.
   const { renderMedia, selectComposition } = await import("@remotion/renderer");

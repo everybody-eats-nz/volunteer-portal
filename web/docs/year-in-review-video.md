@@ -17,12 +17,15 @@ non-profits.
 Admins and volunteers are treated alike: everyone with a completed shift
 that year gets a video.
 
-**Managers:** for now only Malin (hardcoded in
-`lib/year-in-review-settings.ts`, `canManageYearInReview`) sees the admin
-page, its sidebar and command palette entries, can watch anyone's video, and
-can open theirs before it's switched on. Other admins are treated like
-volunteers. `YEAR_IN_REVIEW_MANAGER_EMAILS` (comma separated) adds more; the
-e2e server sets it to the seeded admin.
+**Managers:** every admin sees the admin page, its sidebar and command
+palette entries, can watch anyone's video, and can open theirs before it's
+switched on.
+
+**Batches:** the admin page can queue everyone's video for the year ahead of
+time: "Generate missing" skips people with a finished video, "Regenerate all"
+renders everyone again (e.g. after bumping `VIDEO_DESIGN`). It uses the same
+one-at-a-time render queue (`startBatch`, `/api/admin/year-in-review/batch`),
+leaves people already queued or rendering alone, and the page polls progress.
 
 ### Rendering on the server
 
@@ -56,7 +59,7 @@ Requests never wait on a render: Cloudflare cuts requests off at 100 seconds.
   run `npm run video:bundle` once before asking for a video.
 - **Resources:** a render holds Chrome (~0.5-1 GB RAM) for a few minutes:
   about 6 on 4 cores, since the shader backgrounds draw on the CPU.
-  Videos render on demand, not all at once when the switch is turned on.
+  Videos render on demand, or in a batch from the admin page; never all at once when the switch is turned on.
 
 ### In the app
 

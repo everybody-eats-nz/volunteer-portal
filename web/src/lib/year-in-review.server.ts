@@ -416,11 +416,11 @@ export async function hasYearInReview(
   return shift !== null;
 }
 
-/** How many people (any role) have a video for `year`. */
-export async function countYearInReviewPeople(
+/** Ids of everyone (any role) who has a video for `year`. */
+export async function listYearInReviewPeople(
   year: number,
   now: Date = new Date()
-): Promise<number> {
+): Promise<string[]> {
   const range = nzYearRange(year);
   const people = await prisma.signup.groupBy({
     by: ["userId"],
@@ -429,5 +429,13 @@ export async function countYearInReviewPeople(
       shift: { start: { gte: range.start, lt: range.end }, end: { lt: now } },
     },
   });
-  return people.length;
+  return people.map((p) => p.userId);
+}
+
+/** How many people (any role) have a video for `year`. */
+export async function countYearInReviewPeople(
+  year: number,
+  now: Date = new Date()
+): Promise<number> {
+  return (await listYearInReviewPeople(year, now)).length;
 }
