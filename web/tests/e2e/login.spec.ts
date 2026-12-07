@@ -9,6 +9,16 @@ async function waitForPageLoad(page: Page) {
 
 test.describe("Login Page", () => {
   test.beforeEach(async ({ page }) => {
+    // Set next-auth's CSRF cookie before /login loads. With no cookie, the
+    // two /api/auth/session calls the page fires on mount each mint and set
+    // their own token. On a cold `next dev` in CI the first one is slow (its
+    // route compiles on demand) and its Set-Cookie lands after signIn has
+    // already read the other token from /api/auth/csrf. The credentials POST
+    // then fails the CSRF check, next-auth redirects to
+    // /login?callbackUrl=... with no `error` param, and the error banner
+    // never shows. With the cookie already set, every response reuses it.
+    // Same race as profile-change-password.spec.ts (#1439).
+    await page.request.get("/api/auth/csrf");
     await page.goto("/login");
     await waitForPageLoad(page);
   });
