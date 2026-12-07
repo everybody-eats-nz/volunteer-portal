@@ -226,9 +226,10 @@ scene, pulsing to the music, and film grain over everything.
   only the dark grains (near white, grain can only show as darker specks,
   which soft-light barely draws). It jumps to a new offset
   on every beat rather than every frame: grain that changes every frame or
-  two made the MP4 about 25 times bigger (160 MB). Held for a beat, and
-  encoded at CRF 26 (`remotion.config.ts` and the render queue), a full
-  video is about 21 MB.
+  two made the MP4 about 25 times bigger. Even held for a beat, the strong
+  grain is costly: at CRF 26 a full video was 82 MB, so renders use CRF 31
+  (`remotion.config.ts` and the render queue), about 43 MB with no visible
+  blocking. Keep it under 50 MB.
 
 The kawakawa illustration is cropped along its top edge, so it hangs from
 the top of the frame (behind Instagram's header), never mid-frame.

@@ -36,8 +36,8 @@ const DARK_NOISE = noiseTile(
  * Frames each grain pattern holds for: one beat, so the grain re-seeds in
  * time with the music. Grain that changes every frame or two is the most
  * expensive thing an encoder can be asked to keep: it made the MP4 about
- * 25 times bigger. Held for a beat, at CRF 26, it costs about a fifth more
- * than grain that never moves.
+ * 25 times bigger. Held for a beat it's affordable; even so the strong
+ * grain is why renders use CRF 31 (about 43 MB a video).
  */
 export const GRAIN_HOLD_FRAMES = Math.round(BEAT * FPS);
 
@@ -54,8 +54,7 @@ export const GRAIN_HOLD_FRAMES = Math.round(BEAT * FPS);
  *   colour, so without it the cream scenes looked clean.
  *
  * The tile jumps to a new offset on every beat ({@link GRAIN_HOLD_FRAMES}),
- * so the grain lives without a second pattern. Renders use CRF 26 to keep
- * the MP4 small.
+ * so the grain lives without a second pattern.
  */
 export const Grain = ({
   strength = 1,
