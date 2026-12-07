@@ -378,8 +378,10 @@ async function getTwin(
     }),
   ]);
   // Imported volunteers' shifts can predate their account, so take
-  // whichever came first. They worked this year, so there's a first shift.
+  // whichever came first. They worked this year, so there's a first shift;
+  // the year itself is only a guard, never expected.
   const since = Math.min(
+    toNZT(range.start).getFullYear(),
     ...[twinUser?.createdAt, firstShift?.shift.start]
       .filter((d): d is Date => d instanceof Date)
       .map((d) => toNZT(d).getFullYear())

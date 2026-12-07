@@ -52,7 +52,7 @@ export type VideoJob = Pick<
  * changing, so finished videos render again in the new design.
  */
 export const VIDEO_DESIGN =
-  "2026-12 grain, mixed shader backgrounds, Figtree, achievements list, twin avatars, regulars on aurora, 120 BPM";
+  "2026-12 grain, mixed shader backgrounds, Figtree, achievements list, twin avatars, regulars on aurora, strong grain, 120 BPM";
 
 export function hashProps(props: YearInReviewProps): string {
   return createHash("sha256")

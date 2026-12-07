@@ -4,6 +4,7 @@ import {
   findTwin,
   greetingName,
   initialsOf,
+  nightDay,
   nightKey,
   nzDayRange,
   nzYearRange,
@@ -21,7 +22,7 @@ const shift = (
   utcStart: string,
   hours: number,
   location: string | null,
-  role: string,
+  role: string
 ) => {
   const start = new Date(utcStart);
   return {
@@ -53,10 +54,24 @@ describe("nightKey", () => {
   it("keys by the NZ day, not the UTC day", () => {
     // 10:30am UTC on 6 Feb is 11:30pm NZ on 6 Feb; 11:30am UTC is 7 Feb NZ.
     expect(nightKey(new Date("2026-02-06T10:30:00Z"), "Wellington")).toBe(
-      "2026-02-06|Wellington",
+      "2026-02-06|Wellington"
     );
     expect(nightKey(new Date("2026-02-06T11:30:00Z"), "Wellington")).toBe(
-      "2026-02-07|Wellington",
+      "2026-02-07|Wellington"
+    );
+  });
+});
+
+describe("nightDay", () => {
+  it("reads the NZ day back out of a night key", () => {
+    // 11:30 UTC on Friday 2 Jan is 00:30 on Saturday 3 Jan in NZ (NZDT).
+    const key = nightKey(new Date("2026-01-02T11:30:00Z"), "Onehunga");
+    expect(nightDay(key)).toEqual({ month: 0, weekday: 6 });
+  });
+
+  it("copes with a night with no restaurant", () => {
+    expect(nightDay(nightKey(new Date("2026-07-15T06:00:00Z"), null))).toEqual(
+      { month: 6, weekday: 3 },
     );
   });
 });
@@ -166,7 +181,7 @@ describe("rankFriendsByNights", () => {
 describe("greetingName", () => {
   it("prefers the first name", () => {
     expect(greetingName({ firstName: " Mere ", name: "Mere Smith" })).toBe(
-      "Mere",
+      "Mere"
     );
   });
 

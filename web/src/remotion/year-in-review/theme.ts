@@ -95,10 +95,12 @@ export const sceneBackground: Partial<Record<SceneId, Background>> = {
   },
   // Bottom only: the twin's lead line sits high, where top arcs would run.
   twin: { kind: "heatwave", sources: ["bottom"], colors: onForest700 },
+  // A fifth of full strength, so the falling light stays behind the list.
   achievements: {
     kind: "lightfall",
     colors: [colors.sun, colors.peach, colors.cream],
     glow: colors.forest200,
+    opacity: 0.2,
   },
   topPercent: {
     kind: "tunnel",
@@ -108,13 +110,15 @@ export const sceneBackground: Partial<Record<SceneId, Background>> = {
     light: true,
     opacity: 0.6,
   },
-  // Near-black tiles, lit low, so the sun-yellow totals stand out.
+  // Near-black tiles, lit low and at a fifth of full strength, so the
+  // sun-yellow totals stand out.
   together: {
     kind: "squares",
     color: "#06120c",
     accent: colors.sun,
     second: colors.forest200,
     brightness: 0.45,
+    opacity: 0.2,
   },
   docket: {
     kind: "lightfall",

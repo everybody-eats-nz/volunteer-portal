@@ -219,8 +219,12 @@ scene, pulsing to the music, and film grain over everything.
   `gl: "swangle"` (SwiftShader); without it headless Chrome has no WebGL
   and the backgrounds come out blank. Render locally with `--gl=swangle` to
   see what the server will.
-- **Grain** (`components/grain.tsx`): one monochrome noise tile, overlaid
-  across the whole frame, transitions included. It jumps to a new offset
+- **Grain** (`components/grain.tsx`): strong film grain from one
+  monochrome noise tile, across the whole frame, transitions included, in
+  two passes: `soft-light` at full strength (keeps the dark scenes deep,
+  where `hard-light` turned them muddy grey) and a lighter `multiply` of
+  only the dark grains (near white, grain can only show as darker specks,
+  which soft-light barely draws). It jumps to a new offset
   on every beat rather than every frame: grain that changes every frame or
   two made the MP4 about 25 times bigger (160 MB). Held for a beat, and
   encoded at CRF 26 (`remotion.config.ts` and the render queue), a full

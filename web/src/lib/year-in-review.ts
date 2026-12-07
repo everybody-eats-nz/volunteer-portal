@@ -47,6 +47,15 @@ export function nightKey(date: Date, location: string | null): string {
   return `${formatInNZT(date, "yyyy-MM-dd")}|${location ?? ""}`;
 }
 
+/**
+ * The NZ calendar day a {@link nightKey} is on: its month (0 = January)
+ * and weekday (0 = Sunday).
+ */
+export function nightDay(key: string): { month: number; weekday: number } {
+  const [y, m, d] = key.slice(0, key.indexOf("|")).split("-").map(Number);
+  return { month: m - 1, weekday: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
+}
+
 /** Counts by name, busiest first, ties broken alphabetically. */
 export function rankByCount(names: Iterable<string>): Ranked[] {
   const counts = new Map<string, number>();
@@ -63,7 +72,7 @@ function indexOfMax(values: number[]): number {
 
 export function summariseShifts(shifts: CompletedShift[]) {
   const sorted = [...shifts].sort(
-    (a, b) => a.start.getTime() - b.start.getTime(),
+    (a, b) => a.start.getTime() - b.start.getTime()
   );
   const months = Array<number>(12).fill(0);
   const weekdays = Array<number>(7).fill(0);
@@ -92,7 +101,7 @@ export function summariseShifts(shifts: CompletedShift[]) {
     favouriteWeekdayCount: weekdays[favouriteWeekday],
     roles: rankByCount(sorted.map((s) => s.role)),
     locations: rankByCount(
-      sorted.flatMap((s) => (s.location ? [s.location] : [])),
+      sorted.flatMap((s) => (s.location ? [s.location] : []))
     ),
   };
 }
@@ -117,7 +126,7 @@ export function topPercent(mine: number, everyone: number[]): number | null {
 export function rankFriendsByNights<T extends { id: string }>(
   friends: T[],
   coVolunteerNights: { userId: string; night: string }[],
-  limit = 3,
+  limit = 3
 ): (T & { nights: number })[] {
   const nightsByUser = new Map<string, Set<string>>();
   for (const { userId, night } of coVolunteerNights) {
@@ -169,9 +178,9 @@ export function describeRegulars<T extends { id: string }>(
     const months = Array<number>(12).fill(0);
     const weekdays = Array<number>(7).fill(0);
     for (const night of nights) {
-      const [y, m, d] = night.split("|")[0].split("-").map(Number);
-      months[m - 1]++;
-      weekdays[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]++;
+      const { month, weekday } = nightDay(night);
+      months[month]++;
+      weekdays[weekday]++;
     }
     // The nights each shift type had both of them on it.
     const nightsByRole = new Map<string, Set<string>>();
