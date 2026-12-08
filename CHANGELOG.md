@@ -1,3 +1,9 @@
+## [0.215.0] - 2026-12-08
+
+### Changes
+- feat(year-in-review): open to all admins and add batch video generation ([#1471](https://github.com/everybody-eats-nz/volunteer-portal/pull/1471)) by @malinmalliyawadu
+
+
 ## [0.214.2] - 2026-12-07
 
 ### Changes
