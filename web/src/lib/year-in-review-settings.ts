@@ -69,29 +69,17 @@ export async function saveYearInReviewSettings(
 }
 
 /**
- * For now only Malin manages Everybody Eats, Served: the admin page, watching
- * anyone's video, and seeing it before it's switched on. Other admins are
- * treated like volunteers. `YEAR_IN_REVIEW_MANAGER_EMAILS` (comma separated)
- * adds more, which the e2e server uses for the seeded admin.
+ * Admins manage Everybody Eats, Served: the admin page, watching anyone's
+ * video, generating videos in batches, and seeing theirs before it's
+ * switched on.
  */
-const YEAR_IN_REVIEW_MANAGER_EMAILS = [
-  "malin.malliya.wadu@gmail.com",
-  ...(process.env.YEAR_IN_REVIEW_MANAGER_EMAILS ?? "").split(","),
-]
-  .map((email) => email.trim().toLowerCase())
-  .filter(Boolean);
-
 export type YearInReviewViewer = {
   role?: string | null;
   email?: string | null;
 };
 
 export function canManageYearInReview(viewer: YearInReviewViewer): boolean {
-  return (
-    viewer.role === "ADMIN" &&
-    !!viewer.email &&
-    YEAR_IN_REVIEW_MANAGER_EMAILS.includes(viewer.email.toLowerCase())
-  );
+  return viewer.role === "ADMIN";
 }
 
 /**
