@@ -1,7 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { requireYearInReviewManager } from "@/lib/year-in-review-access.server";
 import { getServedOverview } from "@/lib/year-in-review-admin.server";
-import { drainRenderQueue } from "@/lib/year-in-review-render.server";
+import {
+  drainRenderQueue,
+  getInFlightRender,
+} from "@/lib/year-in-review-render.server";
 import { selectableYears } from "@/lib/year-in-review-settings";
 
 /**
@@ -20,8 +23,15 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Invalid year" }, { status: 400 });
   }
   const overview = await getServedOverview(year);
-  const { waiting, batch, paused } = overview;
-  if (waiting.requested > 0 || (!paused && (waiting.batch > 0 || batch))) {
+  const { waiting, batch, paused, rendering } = overview;
+  // Marked as rendering, but not by this process: a restart cut it off. The
+  // loop takes it again once its heartbeat has lapsed.
+  const cutOff = rendering !== null && getInFlightRender() === null;
+  if (
+    waiting.requested > 0 ||
+    cutOff ||
+    (!paused && (waiting.batch > 0 || batch))
+  ) {
     after(() => drainRenderQueue());
   }
   return NextResponse.json(overview);

@@ -17,6 +17,7 @@ import {
 import {
   batchCandidates,
   batchIsFull,
+  yieldsToRequest,
   paceCores,
   parseCpuList,
   pinnedCpus,
@@ -67,13 +68,18 @@ import type { YearInReviewProps } from "@/remotion/year-in-review/schema";
 
 /** Rendered video reused for this long even if the year's numbers moved. */
 const REUSE_FOR_MS = 24 * 60 * 60 * 1000;
-/** A render this old was cut off (a restart mid-render); take it again. */
-const STALE_RENDER_MS = 15 * 60 * 1000;
 /**
- * A batch video this far along is left to finish when someone asks for
- * theirs: finishing it is quicker than starting it again later.
+ * How often a render under way touches its row, so anything looking at the
+ * row can tell the process rendering it is still alive.
  */
-const INTERRUPT_BELOW_PERCENT = 50;
+const HEARTBEAT_MS = 30 * 1000;
+/**
+ * A render whose row hasn't been touched for this long was cut off (a
+ * restart or crash mid-render): take it again. Going by the heartbeat, not
+ * by when it started, means a slow render is never mistaken for a dead one
+ * and a live one is never taken by another process.
+ */
+const STALE_RENDER_MS = 4 * HEARTBEAT_MS;
 
 /**
  * The Remotion bundle of src/remotion (`npm run video:bundle`), built in CI
@@ -453,6 +459,10 @@ type InFlight = {
 };
 
 // In-process: the web runs as a single container, so there is one loop.
+// Claiming a job is a database compare-and-set and cut-off renders are told
+// apart by their heartbeat, so a second process (a deploy overlapping the one
+// it replaces) can't render the same video or take a live one. Pausing and
+// making way for a requested video only reach the render in this process.
 let inFlight: InFlight | null = null;
 let draining: Promise<void> | null = null;
 
@@ -476,20 +486,21 @@ function interruptBatchRender(): boolean {
 
 /** Someone is waiting on a video: don't keep them behind a batch one. */
 function makeWayForRequest() {
-  if (inFlight?.bulk && inFlight.progress < INTERRUPT_BELOW_PERCENT) {
-    interruptBatchRender();
-  }
+  if (inFlight && yieldsToRequest(inFlight)) interruptBatchRender();
 }
 
 const cutOff = () => new Date(Date.now() - STALE_RENDER_MS);
 
+/** A render whose process stopped touching it: see `STALE_RENDER_MS`. */
+const cutOffRender = (): Prisma.YearInReviewVideoWhereInput => ({
+  status: "RENDERING",
+  updatedAt: { lt: cutOff() },
+});
+
 /** A queued job, or one a restart cut off mid-render. */
 const claimable = (bulk: boolean): Prisma.YearInReviewVideoWhereInput => ({
   bulk,
-  OR: [
-    { status: "QUEUED" },
-    { status: "RENDERING", startedAt: { lt: cutOff() } },
-  ],
+  OR: [{ status: "QUEUED" }, cutOffRender()],
 });
 
 /**
@@ -497,7 +508,7 @@ const claimable = (bulk: boolean): Prisma.YearInReviewVideoWhereInput => ({
  * are paused) a batch video already queued, else the next person the open
  * batch takes.
  */
-async function nextJob(): Promise<YearInReviewVideo | null> {
+export async function nextJob(): Promise<YearInReviewVideo | null> {
   const wanted = await prisma.yearInReviewVideo.findFirst({
     where: claimable(false),
     orderBy: { updatedAt: "asc" },
@@ -534,17 +545,36 @@ export function drainRenderQueue(): Promise<void> {
 /**
  * Picks rendering back up after the server restarts: a deploy mid-batch
  * would otherwise leave the batch waiting for someone to open a page.
- * Nothing in a fresh process is rendering, so any row still marked as
- * rendering was cut off and goes back in the queue. Called once from
- * `instrumentation.ts`.
+ * Called once from `instrumentation.ts`.
+ *
+ * A render the last process was cut off in goes back in the queue once its
+ * heartbeat has lapsed. Right after a deploy it may not have yet (the old
+ * container can outlive the new one's boot), so this looks once more when
+ * it would have. A render still being touched by then belongs to a process
+ * that's alive, and is left alone.
  */
 export async function resumeRendersAfterRestart(): Promise<void> {
-  if (inFlight) return;
-  await prisma.yearInReviewVideo.updateMany({
-    where: { status: "RENDERING" },
-    data: { status: "QUEUED", progress: 0, startedAt: null },
-  });
+  const requeueCutOff = () =>
+    prisma.yearInReviewVideo.updateMany({
+      where: cutOffRender(),
+      data: { status: "QUEUED", progress: 0, startedAt: null },
+    });
+  await requeueCutOff();
   await drainRenderQueue();
+
+  // Nothing of ours is rendering once the queue has drained, so anything
+  // still marked as rendering is another process's, alive or just gone.
+  const elsewhere = await prisma.yearInReviewVideo.count({
+    where: { status: "RENDERING" },
+  });
+  if (elsewhere === 0) return;
+  setTimeout(() => {
+    requeueCutOff()
+      .then(() => drainRenderQueue())
+      .catch((error) =>
+        console.error("Couldn't resume Everybody Eats, Served renders", error),
+      );
+  }, STALE_RENDER_MS + HEARTBEAT_MS).unref();
 }
 
 /** Renders one job. Returns false when there was nothing to do. */
@@ -575,6 +605,17 @@ async function renderNextJob(): Promise<boolean> {
     cancel,
   };
   inFlight = flight;
+  // The heartbeat: see `STALE_RENDER_MS`. Progress writes touch the row too,
+  // but a slow render can go minutes between them.
+  const heartbeat = setInterval(() => {
+    prisma.yearInReviewVideo
+      .updateMany({
+        where: { id: job.id, propsHash: job.propsHash, status: "RENDERING" },
+        data: { progress: flight.progress },
+      })
+      .catch(() => {});
+  }, HEARTBEAT_MS);
+  heartbeat.unref();
 
   const storagePath = `${job.userId}/${job.year}-${job.propsHash.slice(0, 16)}.mp4`;
   const workDir = await mkdtemp(path.join(os.tmpdir(), "year-in-review-"));
@@ -664,6 +705,7 @@ async function renderNextJob(): Promise<boolean> {
       if (failed.count > 0) await countBatchOutcome(job, "failed");
     }
   } finally {
+    clearInterval(heartbeat);
     if (inFlight === flight) inFlight = null;
     await rm(workDir, { recursive: true, force: true });
   }

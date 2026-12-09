@@ -12,6 +12,7 @@ import {
   renderTabs,
   readRenderSettings,
   videoState,
+  yieldsToRequest,
   type BatchVideo,
 } from "@/lib/year-in-review-batch";
 
@@ -271,5 +272,22 @@ describe("describeBytes", () => {
     expect(describeBytes(43 * 1024 * 1024)).toBe("43 MB");
     expect(describeBytes(3.7 * 1024 ** 3)).toBe("3.7 GB");
     expect(describeBytes(68 * 1024 ** 3)).toBe("68 GB");
+  });
+});
+
+describe("yieldsToRequest", () => {
+  it("stops a batch video that's under half done", () => {
+    expect(yieldsToRequest({ bulk: true, progress: 0 })).toBe(true);
+    expect(yieldsToRequest({ bulk: true, progress: 49 })).toBe(true);
+  });
+
+  it("lets a batch video that's half done or more finish", () => {
+    expect(yieldsToRequest({ bulk: true, progress: 50 })).toBe(false);
+    expect(yieldsToRequest({ bulk: true, progress: 95 })).toBe(false);
+  });
+
+  it("never stops a video someone asked for", () => {
+    expect(yieldsToRequest({ bulk: false, progress: 0 })).toBe(false);
+    expect(yieldsToRequest({ bulk: false, progress: 10 })).toBe(false);
   });
 });

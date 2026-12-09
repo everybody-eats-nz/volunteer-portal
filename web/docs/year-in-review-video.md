@@ -86,7 +86,15 @@ batches a manager sizes, and every render is capped.
   (`getRenderCapacity`).
 - **Restarts:** `src/instrumentation.ts` calls `resumeRendersAfterRestart` a
   minute after the server boots (production only), so a deploy mid-batch
-  carries on by itself.
+  carries on by itself. A render under way touches its row every 30 seconds;
+  one that hasn't been touched for 2 minutes was cut off and goes back in
+  the queue.
+- **One process:** the loop, Pause and making way for a requested video all
+  live in the web process, which runs as a single container. Two processes
+  overlapping (a deploy and the container it replaces) are safe: a job is
+  claimed with a database compare-and-set, and a render whose heartbeat is
+  fresh is never taken by another process. Running several replicas for
+  good would still need Pause and the interrupt moved out of memory.
 
 The rules (who a batch takes next, when it's finished, cores per pace, the
 estimates) are pure functions in `lib/year-in-review-batch.ts`, unit tested
@@ -114,9 +122,10 @@ wait on a render: Cloudflare cuts requests off at 100 seconds.
   a day old is reused regardless. Failed renders are retried on the next ask.
   After changing how the video looks or sounds, bump `VIDEO_DESIGN` in
   `lib/year-in-review-render.server.ts` so finished videos render again.
-- **Restarts:** a render cut off mid-way (deploy, crash) goes back in the
-  queue a minute after the server boots; failing that, it's picked up once
-  it's 15 minutes stale, the next time anyone asks or polls.
+- **Restarts:** a render cut off mid-way (deploy, crash) is picked up again
+  once its row has gone 2 minutes without the renderer's heartbeat: shortly
+  after the server boots in production, otherwise the next time anyone asks
+  or polls.
 - **Storage:** a private Supabase bucket, `year-in-review` (created on first
   upload). Files are served only through `/api/year-in-review/video/file`, to
   the owner or a manager. Without Supabase (local dev, CI) they go to

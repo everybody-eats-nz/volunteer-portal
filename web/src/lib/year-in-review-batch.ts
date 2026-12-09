@@ -95,6 +95,24 @@ export function pinnedCpus(allowed: number[], count: number): number[] | null {
   return allowed.slice(-count);
 }
 
+/**
+ * A batch video this far along is left to finish when someone asks for
+ * theirs: finishing it is quicker than starting it again later.
+ */
+export const INTERRUPT_BELOW_PERCENT = 50;
+
+/**
+ * True when the render under way should stop and go back in the queue
+ * because someone is now waiting on a video of their own. Only batch work
+ * gives way, and only while it's under half done.
+ */
+export function yieldsToRequest(render: {
+  bulk: boolean;
+  progress: number;
+}): boolean {
+  return render.bulk && render.progress < INTERRUPT_BELOW_PERCENT;
+}
+
 export type VideoStatus = "QUEUED" | "RENDERING" | "READY" | "FAILED";
 
 /** Where one person's video stands, as the admin page shows it. */
