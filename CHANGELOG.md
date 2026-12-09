@@ -1,3 +1,9 @@
+## [0.220.1] - 2026-12-09
+
+### Changes
+- fix(year-in-review): recover the shader backgrounds from a lost WebGL context ([#1477](https://github.com/everybody-eats-nz/volunteer-portal/pull/1477)) by @malinmalliyawadu
+
+
 ## [0.220.0] - 2026-12-09
 
 ### Changes
