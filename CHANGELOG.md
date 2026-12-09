@@ -1,3 +1,9 @@
+## [0.217.0] - 2026-12-09
+
+### Changes
+- feat(year-in-review): show the counts behind a twin match and let admins tune it ([#1473](https://github.com/everybody-eats-nz/volunteer-portal/pull/1473)) by @malinmalliyawadu
+
+
 ## [0.216.0] - 2026-12-09
 
 ### Changes
