@@ -1,3 +1,9 @@
+## [0.219.0] - 2026-12-09
+
+### Changes
+- fix(year-in-review): first-tap play and full screen on iPhone ([#1475](https://github.com/everybody-eats-nz/volunteer-portal/pull/1475)) by @malinmalliyawadu
+
+
 ## [0.218.0] - 2026-12-09
 
 ### Changes
