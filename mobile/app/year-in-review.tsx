@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
+import { Stack } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -40,19 +41,35 @@ const STORE_URL =
  * rendered on the server: "Save or share" asks for it, shows progress while
  * it renders, then downloads it and opens the share sheet, where Instagram
  * (and Save Video) live.
+ *
+ * The page's fullscreen button can only fill the web view, so while it is on
+ * the header and the share bar step aside and the web view gets the display.
  */
 export default function YearInReviewScreen() {
   const insets = useSafeAreaInsets();
   const [token, setToken] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
 
   useEffect(() => {
     SecureStore.getItemAsync("auth_token").then((value) => setToken(value ?? ""));
   }, []);
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        // Black like the page's own fullscreen, kept clear of the notch and
+        // the home bar (the page can't see either from inside a web view).
+        fullscreen && {
+          backgroundColor: "#000",
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+        },
+      ]}
+    >
+      <Stack.Screen options={{ headerShown: !fullscreen }} />
       <StatusBar style="light" />
       <View style={styles.player}>
         {!YearInReviewPlayer ? (
@@ -80,20 +97,37 @@ export default function YearInReviewScreen() {
             key={reloadKey}
             uri={EMBED_URL}
             token={token}
-            onLoadFailed={() => setLoadFailed(true)}
+            onLoadFailed={() => {
+              setFullscreen(false);
+              setLoadFailed(true);
+            }}
+            onFullscreenChange={setFullscreen}
             renderLoading={() => <Loading />}
           />
         )}
       </View>
       {token ? (
-        <ShareBar token={token} bottomInset={insets.bottom} />
+        <ShareBar
+          token={token}
+          bottomInset={insets.bottom}
+          hidden={fullscreen}
+        />
       ) : null}
     </View>
   );
 }
 
 /** Asks for the MP4, waits for it, then hands it to the share sheet. */
-function ShareBar({ token, bottomInset }: { token: string; bottomInset: number }) {
+function ShareBar({
+  token,
+  bottomInset,
+  hidden,
+}: {
+  token: string;
+  bottomInset: number;
+  /** Out of sight but still mounted, so a video being made keeps its place. */
+  hidden: boolean;
+}) {
   const { video, working, request } = useYearInReviewVideo();
   const [downloading, setDownloading] = useState(false);
   // Set when they've tapped and are waiting, so the share sheet opens by
@@ -172,7 +206,13 @@ function ShareBar({ token, bottomInset }: { token: string; bottomInset: number }
   const rendering = working || status === "QUEUED" || status === "RENDERING";
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(bottomInset, 16) }]}>
+    <View
+      style={[
+        styles.bar,
+        { paddingBottom: Math.max(bottomInset, 16) },
+        hidden && styles.hidden,
+      ]}
+    >
       {rendering ? (
         <View style={styles.progress} accessibilityLiveRegion="polite">
           <View style={styles.progressRow}>
@@ -284,6 +324,7 @@ const styles = StyleSheet.create({
     color: Palette.cream50,
   },
   bar: { paddingHorizontal: 20, paddingTop: 12, gap: 10 },
+  hidden: { display: "none" },
   hint: {
     fontFamily: FontFamily.regular,
     fontSize: 13,
