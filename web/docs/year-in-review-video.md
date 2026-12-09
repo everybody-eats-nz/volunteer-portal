@@ -76,6 +76,23 @@ footer. The app's own "Save or share video" button asks for the MP4, shows
 progress, then downloads it with the token and opens the share sheet. The
 home card asks `GET /api/mobile/year-in-review` whether to show.
 
+### Full screen
+
+Where the browser has the Fullscreen API (desktop, Android Chrome, iPad) the
+player uses it. iPhone browsers and web views don't have it for anything but a
+`<video>`, so there the player shows its own button and goes full screen
+inside the page: fixed over everything on black, with the body pinned so the
+page behind can't scroll (`usePageFullscreen` in
+`components/year-in-review/year-in-review-player.tsx`). Safari keeps its own
+bars. Escape leaves.
+
+A web view only covers part of the app's screen, so the page also posts
+`{ type: "served-fullscreen", expanded }` to `window.ReactNativeWebView`, and
+the app hides its header and share bar while `expanded` is true
+(`mobile/components/year-in-review-player.tsx`). Android's back button leaves
+full screen first. An app build from before this simply ignores the message,
+and the video fills the web view only.
+
 ## Making a video from the command line
 
 ```bash
