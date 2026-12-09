@@ -26,32 +26,65 @@ describe("recentBeats", () => {
 });
 
 describe("makeProgram", () => {
-  /** Just enough of a context for a shader that won't compile. */
-  const context = (lost: boolean) =>
+  /**
+   * Just enough of a context for a program that fails where asked. A lost
+   * context answers null to everything.
+   */
+  const context = (fails: "compile" | "link", lost: boolean) =>
     ({
       createShader: () => ({}),
       shaderSource: () => undefined,
       compileShader: () => undefined,
-      // A lost context answers null to everything.
-      getShaderParameter: () => (lost ? null : false),
+      getShaderParameter: () => (lost ? null : fails !== "compile"),
       getShaderInfoLog: () => (lost ? null : "ERROR: 0:1: syntax error"),
       deleteShader: () => undefined,
       createProgram: () => ({}),
+      attachShader: () => undefined,
+      linkProgram: () => undefined,
+      getProgramParameter: () => (lost ? null : false),
+      getProgramInfoLog: () => (lost ? null : "ERROR: varyings don't match"),
       isContextLost: () => lost,
     }) as unknown as WebGL2RenderingContext;
 
-  it("says why a shader didn't compile", () => {
+  /** A context whose shaders compile, then is lost before they link. */
+  const lostBeforeLinking = () => {
+    let linked = false;
+    return {
+      ...context("link", false),
+      linkProgram: () => {
+        linked = true;
+      },
+      getProgramParameter: () => null,
+      getProgramInfoLog: () => null,
+      isContextLost: () => linked,
+    } as unknown as WebGL2RenderingContext;
+  };
+
+  const logged = (gl: WebGL2RenderingContext) => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(makeProgram(context(false), "nonsense", [])).toBeNull();
-    expect(error).toHaveBeenCalledWith("ERROR: 0:1: syntax error");
+    expect(makeProgram(gl, "void main() {}", [])).toBeNull();
+    const calls = error.mock.calls.map(([message]) => message);
     error.mockRestore();
+    return calls;
+  };
+
+  it("says why a shader didn't compile", () => {
+    // Once for the vertex shader, once for the fragment shader.
+    expect(logged(context("compile", false))).toEqual([
+      "ERROR: 0:1: syntax error",
+      "ERROR: 0:1: syntax error",
+    ]);
+  });
+
+  it("says why a program didn't link", () => {
+    expect(logged(context("link", false))).toEqual([
+      "ERROR: varyings don't match",
+    ]);
   });
 
   it("stays quiet on a lost context, which has no reason to give", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(makeProgram(context(true), "void main() {}", [])).toBeNull();
-    expect(error).not.toHaveBeenCalled();
-    error.mockRestore();
+    expect(logged(context("compile", true))).toEqual([]);
+    expect(logged(lostBeforeLinking())).toEqual([]);
   });
 });
 

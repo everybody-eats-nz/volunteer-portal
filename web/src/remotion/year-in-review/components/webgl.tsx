@@ -123,8 +123,10 @@ function build<T>(
   gl: WebGL2RenderingContext,
   setUp: (gl: WebGL2RenderingContext) => T | null,
 ): Built<T> | null {
-  // Nothing can be made on a lost context.
+  // Nothing can be made on a lost context; the restored event builds then.
   if (gl.isContextLost()) return null;
+  // A null on a live context is final (an extension the GPU lacks, a shader
+  // that won't compile), so it isn't asked for again on every frame.
   const value = setUp(gl);
   return value === null ? null : { gl, setUp, value };
 }
@@ -168,7 +170,8 @@ export function useGl<T>(
 
     // These listen for as long as the canvas lives, not just while this
     // effect is on: React turns effects off under a hidden page, and a
-    // context lost with nobody listening is never given back.
+    // context lost with nobody listening is never given back. So they are
+    // added once per canvas and deliberately never removed; they go with it.
     if (watched.current !== element) {
       watched.current = element;
       element.addEventListener("webglcontextlost", (event) => {
@@ -177,6 +180,8 @@ export function useGl<T>(
         built.current = null;
       });
       element.addEventListener("webglcontextrestored", () => {
+        // If the context goes again part-way through, that loss brings its
+        // own pair of events, so nothing is tried again from here.
         const current = build(gl, latest.current.setUp);
         built.current = current;
         // A paused video isn't rendering; put its frame back now.
@@ -205,8 +210,7 @@ export function useGl<T>(
   useLayoutEffect(() => {
     latest.current = { setUp, draw };
     const current = built.current;
-    if (current && !current.gl.isContextLost())
-      draw(current.gl, current.value);
+    if (current && !current.gl.isContextLost()) draw(current.gl, current.value);
   });
 
   return canvas;
