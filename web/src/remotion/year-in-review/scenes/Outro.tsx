@@ -76,9 +76,7 @@ export const Outro = ({ firstName, year }: YearInReviewProps) => {
         }}
       />
       <Rise delay={0.5} style={{ marginTop: 36 }}>
-        <div style={{ ...lead, color: colors.forest200 }}>
-          See you in the kitchen in {year + 1}
-        </div>
+        <div style={lead}>See you in the kitchen in {year + 1}</div>
       </Rise>
       <Rise delay={1.1} distance={30} style={{ marginTop: 64 }}>
         <Img src={staticFile("logo.svg")} style={{ width: 260 }} />

@@ -85,10 +85,10 @@ export const Sound = ({
 };
 
 /** How loud the music sits under the effects. */
-const MUSIC_VOLUME = 0.3;
+const MUSIC_VOLUME = 0.38;
 
 /**
- * The music bed (`music.mp3`, 62 seconds, longer than any video) under the
+ * The music bed (`music-hitslab.mp3`, 62 seconds, longer than any video) under the
  * whole video, faded in at the start and out at the end.
  */
 export const Music = ({
@@ -100,7 +100,7 @@ export const Music = ({
 
   return (
     <Html5Audio
-      src={staticFile("year-in-review/audio/music.mp3")}
+      src={staticFile("year-in-review/audio/music-hitslab.mp3")}
       volume={(frame) =>
         interpolate(
           frame,

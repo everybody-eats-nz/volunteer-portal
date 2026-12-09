@@ -14,7 +14,6 @@ import {
   Words,
 } from "../components/motion";
 import { Climb } from "../components/climb";
-import { PhotoCard } from "../components/photo";
 import { body, display, lead } from "../components/type";
 import type { YearInReviewProps } from "../schema";
 import { colors, fitFontSize, formatNumber, layout } from "../theme";
@@ -78,27 +77,7 @@ const Count = ({ value }: { readonly value: number }) => {
 };
 
 export const Meals = ({ impact }: YearInReviewProps) => (
-  <Scene
-    id="meals"
-    backdrop={
-      <>
-        <Kawakawa />
-        {/* Food on the table, running on behind Instagram's caption. */}
-        <PhotoCard
-          photo="community-table"
-          delay={0.9}
-          style={{
-            position: "absolute",
-            left: layout.gutter,
-            right: layout.gutter,
-            top: 1250,
-            bottom: 70,
-          }}
-        />
-      </>
-    }
-    style={{ paddingTop: CONTENT_TOP }}
-  >
+  <Scene id="meals" backdrop={<Kawakawa />} style={{ paddingTop: CONTENT_TOP }}>
     <Words
       text="On your nights, the tīma served"
       delay={0.05}
@@ -111,8 +90,8 @@ export const Meals = ({ impact }: YearInReviewProps) => (
       delay={0.5}
       style={{ ...display(160), marginTop: 0 }}
     />
-    <Rise delay={COUNT_LANDS + 0.25} style={{ marginTop: 48 }}>
-      <div style={{ ...body, maxWidth: 560 }}>
+    <Rise delay={COUNT_LANDS + 0.25} style={{ marginTop: 72 }}>
+      <div style={{ ...body, fontSize: 52, maxWidth: 820 }}>
         That&apos;s about {formatNumber(impact.foodSavedKg)} kg of rescued food
         cooked up instead of thrown out.
       </div>

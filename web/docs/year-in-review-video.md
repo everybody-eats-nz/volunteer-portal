@@ -94,15 +94,15 @@ sample volunteer when no `--props` is passed. Renders land in `out/` as
 
 | Scene | Data | Shown when |
 |-------|------|-----------|
-| Intro | Profile photo (else the logo), first name, year | Always |
-| Shifts | Completed shifts, hours, first shift | Always |
+| Intro | Avatar (profile photo, else their initial), first name, year | Always |
+| Shifts | Completed shifts, hours | Always |
 | Meals | People served on their nights (all report types) and food saved | They have day reports |
 | Rhythm | Shifts per month, favourite weekday | Always |
-| Roles | Shift types ranked, home restaurant | Always |
+| Roles | Every shift type ranked by count | Always |
 | Crew | Volunteers on the same nights, and the friends made that year (up to 5 faces, then "+N more") | Anyone else was on |
 | Regulars | Their regular crew: the top 3 friends by shared nights, with how many, the night they usually shared and the shift type they most often worked together | A friend shared a night |
 | Twin | Their near-anonymous "mahi twin" (initials only) from another restaurant (see below) | They have a home restaurant and someone at another one matches |
-| Achievements | Every achievement unlocked that year, listed in unlock order (two columns from 8) | Any unlocked |
+| Achievements | Every achievement unlocked that year as a plate on the table, in unlock order (`plateLayout` picks the columns; a lone one gets its description) | Any unlocked |
 | Top percent | Rank by shifts among that year's volunteers | Top 25% |
 | Together | Everybody Eats meals, service nights, volunteers, hours | Always |
 | Docket | Summary as a kitchen docket | Always |
@@ -165,8 +165,8 @@ and each scene's entrances wait until it has mostly arrived
 the greeting, and the year as big as the frame allows, landing with a thump.
 
 Photos sit in rounded cards with a slow push-in (`components/photo.tsx`):
-food on the table under the meals count, and the photo the mobile app shows
-on the volunteer's go-to shift type in the roles scene (`shift-photos.ts`
+the photo the mobile app shows on the volunteer's go-to shift type in the
+roles scene (`shift-photos.ts`
 mirrors the app's `getShiftThemeByName`; keep them in step). They are the
 app's shift cover photos, cropped so nobody's face is in frame except in
 the dining room and catering spread, in `public/year-in-review/`.
@@ -187,8 +187,8 @@ name runs as two tickers against each other, one filled and one outlined;
 the months grow as a plain bar chart; the crowd count climbs over
 stirred liquid colour (a sunflower of dots was dropped: it ran behind the
 type) and the year's new friends pop in face by face; the regulars land
-one a beat; the year's achievements rise in one by one as a list, centred in
-the frame; the top-percent number counts down and lands with a thump; the
+one a beat; the year's achievements are set down one by one as plates, each
+with a ring of light as it lands; the top-percent number counts down and lands with a thump; the
 twins walk in and meet with a glow between them; the docket prints and is
 stamped; the outro holds still (no moving background) and lights up
 the site's dining-room mural (from marketing-cms, as a WebP mask tinted
@@ -217,9 +217,11 @@ scene, pulsing to the music, and film grain over everything.
     real fluid simulation, so each frame re-runs it in fixed 60 Hz steps
     from the start of the scene (stepping on from the tab's last frame when
     frames come in order) with inputs that are pure functions of time.
-  - **Lightfall** (`lightfall.tsx`) for the achievements and the docket:
-    streaks of light falling down a tunnel under a glow, warping on every
-    beat.
+  - **Lightfall** (`lightfall.tsx`) for the achievements, at a fifth of
+    full strength: streaks of light falling down a tunnel under a glow,
+    warping on every beat. The docket used it at full strength until
+    December 2026, when it proved too busy; the docket now sits on the
+    crew's Liquid Ether with the beat pushes off (`bursts: false`).
   - **Light Tunnel** (`light-tunnel.tsx`) for the top percent, as ink on
     the sun scene: cables streaming to the middle, with a surge of light
     rushing down them every other beat.
@@ -256,17 +258,43 @@ scene, pulsing to the music, and film grain over everything.
 The kawakawa illustration is cropped along its top edge, so it hangs from
 the top of the frame (behind Instagram's header), never mid-frame.
 
+## Readability
+
+Most people watch this on a phone, where the 1080px frame is about 390pt
+wide: 36px of type is roughly 13pt. Keep to these when adding or changing a
+scene:
+
+- No text under 32px (about 11pt on a phone), and sentences at 36px or more.
+  Lists that shrink to fit (roles, achievements, new friends) stop at 28-32px.
+- Text on the green scenes is cream, sun or white. `forest200` is for
+  shapes and borders only: as text it falls under 4.5:1 on `forest500` and
+  sinks into the moving backgrounds.
+- Hierarchy comes from size and weight, not from dimming the colour.
+- A line that a bright background can drift behind (the intro's tagline,
+  the docket's closing line, names under the new friends) gets a soft dark
+  halo (`textShadow`).
+
 ## Sound
 
 An upbeat music bed with sound effects timed to the motion: a whip
 as each scene flicks up, a click as each count lands, dots stacking in the
 tally, a marimba run up the month bars, a shimmer as the crowd count climbs, a
-confetti pop and a ting as each achievement rises in (one per half beat
-for a long list), a bell when the top
+confetti pop and a ting as each achievement's plate lands (one per half beat
+for a long run), a bell when the top
 percent lands, the twins meeting, the docket printer stepping and
 the stamp coming down.
 
-The music is a 120 BPM house-pop groove in D (Bm G D A): four-on-the-floor
+**Trial (December 2026):** the bed is currently `music-hitslab.mp3`, the Pixabay
+track "Upbeat" by HitsLab (`hitslab-upbeat-upbeat-music-300654.mp3`). The
+original runs at about 125 BPM, so it was slowed 4% with `atempo=0.96` (pitch
+kept) to sit on the 120 BPM grid, and trimmed to start on its first full-groove
+beat (3.655 s in), 62 seconds long. Confirm the licence on the track's page
+(Pixabay Content License, no attribution) before shipping, and note that
+Instagram may still Content ID match registered Pixabay tracks. The synthesised
+bed below is still generated to `music.mp3` as the fallback; point `Music` in
+`components/sound.tsx` back at it to revert.
+
+The synthesised music is a 120 BPM house-pop groove in D (Bm G D A): four-on-the-floor
 kick, claps on two and four, offbeat hats and bass, and wide saw chords
 that duck on every kick, so the music pumps in time with the backgrounds. The kick
 drops out for one bar halfway through. It isn't tied to any scene, since

@@ -67,13 +67,16 @@ const NewFriends = ({ crew }: { readonly crew: YearInReviewProps["crew"] }) => {
       style={{
         fontFamily: fonts.body,
         fontWeight: 700,
-        fontSize: Math.round(size * 0.24),
+        // Never under 32px: about 11pt on a phone.
+        fontSize: Math.max(32, Math.round(size * 0.26)),
         marginTop: 14,
         width: size,
         textAlign: "center",
         overflow: "hidden",
         textOverflow: "ellipsis",
         whiteSpace: "nowrap",
+        // The liquid's bright colour drifts behind the names.
+        textShadow: "0 1px 8px rgba(11, 43, 24, 0.8)",
       }}
     >
       {text}
@@ -126,7 +129,7 @@ export const Crew = ({ crew }: YearInReviewProps) => {
         text="You cooked, served and scrubbed alongside"
         delay={0.05}
         stagger={0.04}
-        style={{ ...lead, color: colors.forest200 }}
+        style={lead}
       />
       <CrowdCount value={crew.alongside} />
       <Words

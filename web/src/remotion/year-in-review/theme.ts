@@ -37,7 +37,7 @@ export const sceneColors: Record<
   achievements: { background: colors.forest500, color: colors.cream },
   topPercent: { background: colors.sun, color: colors.forest700 },
   together: { background: colors.forest500, color: colors.cream },
-  // Dark, so the falling light glows around the white docket.
+  // Dark like the crew scene, so the white docket stands out.
   docket: { background: colors.forest700, color: colors.cream },
   outro: { background: colors.forest700, color: colors.cream },
 };
@@ -62,7 +62,7 @@ const onPeach = [colors.sun, colors.cream, colors.paper];
  * own artwork; the bigger moments get a background of their own: the line
  * spiral opens it, a rolling sea carries the rhythm, the crew stir through
  * liquid colour, the regulars' shared nights drift past in neon,
- * achievements and the docket fall as light, the top percent rush down a
+ * achievements fall as light, the top percent rush down a
  * light tunnel, and everyone's numbers ripple across a floor of tiles. The outro holds still, so the
  * goodbye is calm.
  */
@@ -73,7 +73,8 @@ export const sceneBackground: Partial<Record<SceneId, Background>> = {
     opacity: 0.6,
   },
   shifts: { kind: "heatwave", sources: ["bottom"], colors: onSun },
-  meals: { kind: "heatwave", sources: ["top"], colors: onCream },
+  // From the bottom: the kawakawa drawings hang from the top.
+  meals: { kind: "heatwave", sources: ["bottom"], colors: onCream },
   rhythm: {
     kind: "waves",
     horizon: colors.forest700,
@@ -95,7 +96,7 @@ export const sceneBackground: Partial<Record<SceneId, Background>> = {
   },
   // Bottom only: the twin's lead line sits high, where top arcs would run.
   twin: { kind: "heatwave", sources: ["bottom"], colors: onForest700 },
-  // A fifth of full strength, so the falling light stays behind the list.
+  // A fifth of full strength, so the falling light stays behind the plates.
   achievements: {
     kind: "lightfall",
     colors: [colors.sun, colors.peach, colors.cream],
@@ -120,10 +121,13 @@ export const sceneBackground: Partial<Record<SceneId, Background>> = {
     brightness: 0.45,
     opacity: 0.2,
   },
+  // The crew scene's stirred liquid colour, without the push on the beat,
+  // so it stays calm behind the white docket.
   docket: {
-    kind: "lightfall",
-    colors: [colors.sun, colors.peach, colors.cream],
-    glow: colors.forest200,
+    kind: "liquid",
+    colors: [colors.forest500, colors.forest200, colors.sun],
+    opacity: 0.8,
+    bursts: false,
   },
 };
 

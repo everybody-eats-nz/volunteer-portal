@@ -136,9 +136,7 @@ const Fact = ({
   readonly delay: number;
 }) => (
   <Rise delay={delay} distance={30}>
-    <div style={{ ...body, fontSize: 34, color: colors.forest200 }}>
-      {label}
-    </div>
+    <div style={{ ...body, fontSize: 36 }}>{label}</div>
     <div
       style={{
         ...display(fitFontSize(value, 70, 400)),

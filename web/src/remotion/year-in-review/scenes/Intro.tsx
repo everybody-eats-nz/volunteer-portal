@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Img, staticFile } from "remotion";
+import { Avatar } from "../components/avatar";
 import { Pop, Rise, Scene, useSquash, Words } from "../components/motion";
 import { Sound } from "../components/sound";
 import { display, lead } from "../components/type";
@@ -7,58 +6,14 @@ import type { YearInReviewProps } from "../schema";
 import { colors, fitFontSize, layout } from "../theme";
 import { beats } from "../timeline";
 
-const LOGO_WIDTH = 250;
-const AVATAR = 150;
+/** The volunteer's photo, or their initial, above the greeting. */
+const AVATAR = 230;
 const GREETING_MAX = 150;
 const GREETING_MIN = 104;
 /** Figtree's average glyph width, generous so a wrap is never missed. */
 const GREETING_CHAR_WIDTH = 0.58;
 /** Seconds into the scene the year lands: beat three. */
 const YEAR_LANDS = beats(3);
-
-const Logo = () => (
-  <Img
-    src={staticFile("logo.svg")}
-    style={{ width: LOGO_WIDTH, display: "block" }}
-  />
-);
-
-/**
- * The volunteer's profile photo in a white rim. One that won't load (an
- * expired sign-in photo, say) gives way to the logo in the same space
- * rather than failing the render.
- */
-const ProfilePhoto = ({ photoUrl }: { readonly photoUrl: string }) => {
-  const [failed, setFailed] = useState(false);
-
-  if (failed) {
-    return (
-      <div style={{ height: AVATAR, display: "flex", alignItems: "center" }}>
-        <Logo />
-      </div>
-    );
-  }
-  return (
-    <div
-      style={{
-        width: AVATAR,
-        height: AVATAR,
-        borderRadius: "50%",
-        overflow: "hidden",
-        border: `8px solid ${colors.paper}`,
-        backgroundColor: colors.paper,
-        boxShadow: "0 10px 24px rgba(0, 0, 0, 0.35)",
-      }}
-    >
-      <Img
-        src={photoUrl}
-        maxRetries={1}
-        onError={() => setFailed(true)}
-        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-      />
-    </div>
-  );
-};
 
 /** The year, as big as the frame allows, landing with a thump. */
 const Year = ({ year }: { readonly year: number }) => {
@@ -95,7 +50,13 @@ export const Intro = ({ firstName, photoUrl, year }: YearInReviewProps) => {
       style={{ alignItems: "center", textAlign: "center" }}
     >
       <Pop delay={0.2}>
-        {photoUrl ? <ProfilePhoto photoUrl={photoUrl} /> : <Logo />}
+        {/* Peach behind an initial, so the year stays the only sun. */}
+        <Avatar
+          name={firstName}
+          photoUrl={photoUrl}
+          size={AVATAR}
+          fill={colors.peach}
+        />
       </Pop>
       <Words
         text={["Kia ora,", { italic: firstName }]}
@@ -124,7 +85,18 @@ export const Intro = ({ firstName, photoUrl, year }: YearInReviewProps) => {
         <Year year={year} />
       </div>
       <Rise delay={1.3}>
-        <div style={{ ...lead, color: colors.forest200 }}>
+        <div
+          style={{
+            ...lead,
+            fontSize: 58,
+            fontWeight: 700,
+            color: colors.paper,
+            // The spiral's bright strands run behind this line, so lift it
+            // off them with a soft dark halo.
+            textShadow:
+              "0 2px 14px rgba(11, 43, 24, 0.9), 0 0 4px rgba(11, 43, 24, 0.7)",
+          }}
+        >
           Here&apos;s your year, served
         </div>
       </Rise>

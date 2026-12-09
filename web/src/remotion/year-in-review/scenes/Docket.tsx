@@ -285,7 +285,16 @@ export const Docket = (props: YearInReviewProps) => {
         </PrintOut>
       </div>
       <Rise delay={STAMP_AT + 0.5} style={{ marginTop: 32 }}>
-        <div style={{ ...lead, textAlign: "center" }}>
+        <div
+          style={{
+            ...lead,
+            textAlign: "center",
+            // The liquid's brightest colour drifts behind this line, so
+            // lift it off with a soft dark halo.
+            textShadow:
+              "0 2px 14px rgba(11, 43, 24, 0.9), 0 0 4px rgba(11, 43, 24, 0.7)",
+          }}
+        >
           Share your year, and bring a mate next time.
         </div>
       </Rise>

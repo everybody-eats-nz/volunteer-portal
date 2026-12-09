@@ -60,7 +60,7 @@ export const Together = ({ year, organisation }: YearInReviewProps) => {
         text="Together, Everybody Eats served"
         delay={0.05}
         stagger={0.05}
-        style={{ ...lead, color: colors.forest200 }}
+        style={lead}
       />
       <Count value={organisation.mealsServed} />
       <Words
