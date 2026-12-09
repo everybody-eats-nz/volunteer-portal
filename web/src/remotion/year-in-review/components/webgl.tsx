@@ -44,7 +44,9 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.error(gl.getShaderInfoLog(shader));
+    // On a lost context every call fails and there is no log to show;
+    // useGl sets up again once the context is back.
+    if (!gl.isContextLost()) console.error(gl.getShaderInfoLog(shader));
     gl.deleteShader(shader);
     return null;
   }
@@ -71,7 +73,7 @@ export function makeProgram<U extends string>(
   gl.deleteShader(vertex);
   gl.deleteShader(fragment);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.error(gl.getProgramInfoLog(program));
+    if (!gl.isContextLost()) console.error(gl.getProgramInfoLog(program));
     return null;
   }
   const uniforms = Object.fromEntries(
@@ -110,12 +112,37 @@ export function recentBeats(
   return starts;
 }
 
+/** What `setUp` made, and the context and function it was made with. */
+type Built<T> = {
+  readonly gl: WebGL2RenderingContext;
+  readonly setUp: (gl: WebGL2RenderingContext) => T | null;
+  readonly value: T;
+};
+
+function build<T>(
+  gl: WebGL2RenderingContext,
+  setUp: (gl: WebGL2RenderingContext) => T | null,
+): Built<T> | null {
+  // Nothing can be made on a lost context; the restored event builds then.
+  if (gl.isContextLost()) return null;
+  // A null on a live context is final (an extension the GPU lacks, a shader
+  // that won't compile), so it isn't asked for again on every frame.
+  const value = setUp(gl);
+  return value === null ? null : { gl, setUp, value };
+}
+
 /**
  * A WebGL2 canvas the size of the frame (at {@link RESOLUTION}), set up
  * once with `setUp` and redrawn with `draw` before every paint, so the
  * frame the renderer captures always shows its own picture. `setUp` must
  * be a stable (module-level) function. `surface` asks for a depth buffer
  * and antialiasing, for backgrounds drawn as 3D meshes.
+ *
+ * A canvas only ever has the one context, so it is kept for as long as the
+ * canvas is on the page and handed back when the canvas leaves it. If the
+ * browser takes the context away (a GPU reset, too many contexts, a tab
+ * left in the background), everything is set up and drawn again when it
+ * comes back.
  */
 export function useGl<T>(
   setUp: (gl: WebGL2RenderingContext) => T | null,
@@ -123,7 +150,9 @@ export function useGl<T>(
   surface: "flat" | "mesh" = "flat",
 ) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const state = useRef<{ gl: WebGL2RenderingContext; value: T } | null>(null);
+  const built = useRef<Built<T> | null>(null);
+  const latest = useRef({ setUp, draw });
+  const watched = useRef<HTMLCanvasElement | null>(null);
 
   useLayoutEffect(() => {
     const element = canvas.current;
@@ -138,24 +167,50 @@ export function useGl<T>(
       preserveDrawingBuffer: true,
     });
     if (!gl) return;
-    const value = setUp(gl);
-    if (value !== null) state.current = { gl, value };
+
+    // These listen for as long as the canvas lives, not just while this
+    // effect is on: React turns effects off under a hidden page, and a
+    // context lost with nobody listening is never given back. So they are
+    // added once per canvas and deliberately never removed; they go with it.
+    if (watched.current !== element) {
+      watched.current = element;
+      element.addEventListener("webglcontextlost", (event) => {
+        // Asks the browser to restore the context when it can.
+        event.preventDefault();
+        built.current = null;
+      });
+      element.addEventListener("webglcontextrestored", () => {
+        // If the context goes again part-way through, that loss brings its
+        // own pair of events, so nothing is tried again from here.
+        const current = build(gl, latest.current.setUp);
+        built.current = current;
+        // A paused video isn't rendering; put its frame back now.
+        if (current) latest.current.draw(gl, current.value);
+      });
+    }
+
+    // React runs effects again over the same canvas (Strict Mode, a page
+    // hidden and shown again, Fast Refresh): keep what is already set up.
+    if (built.current?.gl !== gl || built.current.setUp !== setUp)
+      built.current = build(gl, setUp);
+
     return () => {
-      state.current = null;
-      // Hand the context back: browsers keep only a handful alive. Only once
-      // the canvas has left the page, though. React can clean up and set up
-      // again on the same canvas (Strict Mode in development, a hidden
-      // <Activity> shown again), and a lost context never draws again.
+      // The clean-up also runs when React only hides the canvas or is about
+      // to run the effect again, and a context that is given up can't be
+      // had again on the same canvas. Hand it back, since browsers keep
+      // only a handful alive, once the canvas has really left the page.
       queueMicrotask(() => {
         if (element.isConnected) return;
+        if (built.current?.gl === gl) built.current = null;
         gl.getExtension("WEBGL_lose_context")?.loseContext();
       });
     };
   }, [setUp, surface]);
 
   useLayoutEffect(() => {
-    const current = state.current;
-    if (current) draw(current.gl, current.value);
+    latest.current = { setUp, draw };
+    const current = built.current;
+    if (current && !current.gl.isContextLost()) draw(current.gl, current.value);
   });
 
   return canvas;

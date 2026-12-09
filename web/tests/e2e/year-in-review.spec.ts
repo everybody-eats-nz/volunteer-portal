@@ -182,7 +182,11 @@ test.describe("Everybody Eats, Served", () => {
     ).toHaveAttribute("data-state", "off");
   });
 
-  test("an admin can find anyone and watch their video", async ({ page }) => {
+  /** One person's page: their video, and why they got their twin. */
+  const PERSON_PAGE = /\/admin\/year-in-review\/[^/?]+\?year=/;
+
+  /** An admin finds the volunteer in the list and opens their page. */
+  async function openPerson(page: Page) {
     await loginAsAdmin(page);
     await saveSettings(page, { enabled: false, year });
     await gotoSettled(page, "/admin/year-in-review");
@@ -195,14 +199,90 @@ test.describe("Everybody Eats, Served", () => {
     await expect(row).toContainText("Not made");
 
     await row.getByRole("link", { name: `Aroha Mahi ${runId}` }).click();
-    await page.waitForURL(/\/admin\/year-in-review\/[^/?]+\?year=/);
+    await page.waitForURL(PERSON_PAGE);
 
     const preview = page.getByTestId("year-in-review-preview");
-    await expect(preview.getByTestId("year-in-review-player")).toBeVisible();
+    const player = preview.getByTestId("year-in-review-player");
+    await expect(player).toBeVisible();
+    return { preview, player };
+  }
+
+  test("an admin can find anyone and watch their video", async ({ page }) => {
+    const { preview } = await openPerson(page);
     await expect(preview).toContainText(`Aroha Mahi ${runId}'s ${year}`);
     await expect(
       preview.getByTestId("year-in-review-twin-ranking"),
     ).toBeVisible();
+  });
+
+  // The video's backgrounds are WebGL shaders, each on a canvas with the one
+  // context it will ever have. The context used to be given up whenever
+  // React ran the canvas's effect again (Strict Mode here, a page hidden and
+  // shown again in production), leaving a flat colour.
+  test("the video's shader background keeps drawing", async ({ page }) => {
+    const { player } = await openPerson(page);
+    const canvas = player.locator("canvas").first();
+    await expect(canvas).toBeAttached();
+
+    const hasWebGl = await canvas.evaluate(
+      (el: HTMLCanvasElement) => el.getContext("webgl2") !== null,
+    );
+    test.skip(!hasWebGl, "This browser has no WebGL to draw the background");
+
+    /** Whether the context is lost, and whether anything is on the canvas. */
+    const surface = () =>
+      canvas.evaluate((el: HTMLCanvasElement) => {
+        const gl = el.getContext("webgl2")!;
+        if (gl.isContextLost()) return { lost: true, drawn: false };
+        const pixels = new Uint8Array(el.width * el.height * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(
+          0,
+          0,
+          el.width,
+          el.height,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          pixels,
+        );
+        return { lost: false, drawn: pixels.some((channel) => channel > 0) };
+      });
+    const live = { lost: false, drawn: true };
+    await expect.poll(surface).toEqual(live);
+
+    // Away and back: the router keeps the page, this canvas included, while
+    // it is hidden.
+    await canvas.evaluate((el) => el.setAttribute("data-kept", "true"));
+    await page.getByRole("link", { name: "Site Settings" }).click();
+    await page.waitForURL("**/admin/site-settings");
+    await page.goBack();
+    await page.waitForURL(PERSON_PAGE);
+    await expect(player).toBeVisible();
+    await expect(canvas).toHaveAttribute("data-kept", "true");
+    await expect.poll(surface).toEqual(live);
+
+    // The browser takes the context away and gives it back (a GPU reset, a
+    // tab left in the background): a restored context comes back empty, so
+    // anything on the canvas afterwards was set up and drawn again.
+    await canvas.evaluate(
+      (el: HTMLCanvasElement) =>
+        new Promise<void>((resolve) => {
+          const lose = el
+            .getContext("webgl2")!
+            .getExtension("WEBGL_lose_context")!;
+          // A context can only be restored once its loss has been handled.
+          el.addEventListener(
+            "webglcontextlost",
+            () => setTimeout(() => lose.restoreContext()),
+            { once: true },
+          );
+          el.addEventListener("webglcontextrestored", () => resolve(), {
+            once: true,
+          });
+          lose.loseContext();
+        }),
+    );
+    await expect.poll(surface).toEqual(live);
   });
 
   test("the list filters to a kind of video", async ({ page }) => {
