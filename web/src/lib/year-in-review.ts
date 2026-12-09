@@ -356,13 +356,16 @@ export function rankTwins<T extends VolunteerYearShape>(
 ): RankedTwin<T>[] {
   return candidates
     .filter((c) => c.userId !== me.userId && c.shifts > 0)
-    .map((twin) => ({
-      twin,
-      score: twinScore(me, twin),
-      // Rounded so float noise never decides a tie.
-      sort: Math.round(twinSimilarity(me, twin) * 1e6),
-      gap: Math.abs(twin.shifts - me.shifts),
-    }))
+    .map((twin) => {
+      const score = twinScore(me, twin);
+      return {
+        twin,
+        score,
+        // Rounded so float noise never decides a tie.
+        sort: Math.round(score.total * 1e6),
+        gap: Math.abs(twin.shifts - me.shifts),
+      };
+    })
     .sort(
       (a, b) =>
         Number(b.score.inBand) - Number(a.score.inBand) ||

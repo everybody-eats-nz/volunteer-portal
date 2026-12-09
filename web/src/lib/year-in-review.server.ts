@@ -29,6 +29,48 @@ import type { YearInReviewProps } from "@/remotion/year-in-review/schema";
 const MAX_NEW_FRIEND_FACES = 5;
 
 /**
+ * What counts towards a video: a CONFIRMED signup on a shift that started in
+ * the year and has finished. The admin twin view reads shifts through the
+ * same filter, so it always explains the twin the video actually picked.
+ */
+const completedInYear = (range: { start: Date; end: Date }, now: Date) => ({
+  status: "CONFIRMED" as const,
+  shift: { start: { gte: range.start, lt: range.end }, end: { lt: now } },
+});
+
+const COMPLETED_SHIFT_SELECT = {
+  shift: {
+    select: {
+      start: true,
+      end: true,
+      location: true,
+      shiftType: { select: { name: true } },
+    },
+  },
+} as const;
+
+const toCompletedShifts = (
+  signups: {
+    shift: {
+      start: Date;
+      end: Date;
+      location: string | null;
+      shiftType: { name: string };
+    };
+  }[],
+): CompletedShift[] =>
+  signups.map(({ shift }) => ({
+    start: shift.start,
+    end: shift.end,
+    location: shift.location,
+    role: shift.shiftType.name,
+  }));
+
+/** Their restaurant for the year: the one they worked most. */
+const homeRestaurant = (shifts: CompletedShift[]): string | null =>
+  summariseShifts(shifts).locations[0]?.name ?? null;
+
+/**
  * Builds the input props for one volunteer's "Everybody Eats, Served" video.
  *
  * A shift counts once it's CONFIRMED and finished, the same basis as the
@@ -44,10 +86,7 @@ export async function getVolunteerYearInReview(
   const range = nzYearRange(year);
   // Achievements only unlock when evaluated, so catch up before reading them.
   await checkAndUnlockAchievements(userId);
-  const completedInYear = {
-    status: "CONFIRMED" as const,
-    shift: { start: { gte: range.start, lt: range.end }, end: { lt: now } },
-  };
+  const completed = completedInYear(range, now);
 
   const [user, signups] = await Promise.all([
     prisma.user.findUnique({
@@ -55,27 +94,13 @@ export async function getVolunteerYearInReview(
       select: { firstName: true, name: true, profilePhotoUrl: true },
     }),
     prisma.signup.findMany({
-      where: { userId, ...completedInYear },
-      select: {
-        shift: {
-          select: {
-            start: true,
-            end: true,
-            location: true,
-            shiftType: { select: { name: true } },
-          },
-        },
-      },
+      where: { userId, ...completed },
+      select: COMPLETED_SHIFT_SELECT,
     }),
   ]);
   if (!user || signups.length === 0) return null;
 
-  const shifts = signups.map(({ shift }) => ({
-    start: shift.start,
-    end: shift.end,
-    location: shift.location,
-    role: shift.shiftType.name,
-  }));
+  const shifts = toCompletedShifts(signups);
   const summary = summariseShifts(shifts);
   const myRoles = new Map<string, Set<string>>();
   for (const s of shifts) {
@@ -150,11 +175,11 @@ export async function getVolunteerYearInReview(
     }),
     prisma.signup.groupBy({
       by: ["userId"],
-      where: completedInYear,
+      where: completed,
       _count: { _all: true },
     }),
     getOrganisationYear(range, now),
-    getTwin(userId, shifts, summary.locations[0]?.name ?? null, range, now),
+    getTwin(userId, shifts, homeRestaurant(shifts), range, now),
   ]);
 
   const mealsServed = dayReports
@@ -482,32 +507,14 @@ export async function getTwinRanking(
       select: { firstName: true, lastName: true, name: true },
     }),
     prisma.signup.findMany({
-      where: {
-        userId,
-        status: "CONFIRMED",
-        shift: { start: { gte: range.start, lt: range.end }, end: { lt: now } },
-      },
-      select: {
-        shift: {
-          select: {
-            start: true,
-            end: true,
-            location: true,
-            shiftType: { select: { name: true } },
-          },
-        },
-      },
+      where: { userId, ...completedInYear(range, now) },
+      select: COMPLETED_SHIFT_SELECT,
     }),
   ]);
   if (!user || signups.length === 0) return null;
 
-  const shifts = signups.map(({ shift }) => ({
-    start: shift.start,
-    end: shift.end,
-    location: shift.location,
-    role: shift.shiftType.name,
-  }));
-  const home = summariseShifts(shifts).locations[0]?.name ?? null;
+  const shifts = toCompletedShifts(signups);
+  const home = homeRestaurant(shifts);
   const pool = await twinPool(userId, shifts, home, range, now);
   if (!pool || !home) return null;
 

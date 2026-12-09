@@ -320,112 +320,110 @@ function PersonPreview({ year }: { readonly year: number }) {
   }>(person ? `/api/admin/year-in-review/${person.id}?year=${year}` : null);
 
   return (
-    <>
-      <Card data-testid="year-in-review-preview">
-        <CardHeader>
-          <CardTitle>Watch someone&apos;s video</CardTitle>
-          <CardDescription>
-            Check anyone&apos;s {year} video, or download it to send to them.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="relative max-w-md">
-            <Label htmlFor="year-in-review-person" className="sr-only">
-              Search by name or email
-            </Label>
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              id="year-in-review-person"
-              data-testid="year-in-review-person-search"
-              placeholder="Search by name or email"
-              className="pl-9"
-              value={person ? displayName(person) : query}
-              onChange={(e) => {
-                setPerson(null);
-                setQuery(e.target.value);
-              }}
-              autoComplete="off"
-            />
-            {!person && trimmed.length >= 2 && (
-              <div className="absolute z-10 mt-2 w-full overflow-hidden rounded-xl border bg-popover shadow-lg">
-                {searching ? (
-                  <p className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
-                    <Loader2 className="size-4 animate-spin" aria-hidden />
-                    Searching
-                  </p>
-                ) : hits && hits.length > 0 ? (
-                  <ul role="listbox" aria-label="People">
-                    {hits.map((hit) => (
-                      <li key={hit.id}>
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={false}
-                          className="flex w-full flex-col items-start px-4 py-2.5 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-                          onClick={() => setPerson(hit)}
-                        >
-                          <span className="text-sm font-medium">
-                            {displayName(hit)}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {hit.email}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="px-4 py-3 text-sm text-muted-foreground">
-                    No one matches &ldquo;{trimmed}&rdquo;.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+    <Card data-testid="year-in-review-preview">
+      <CardHeader>
+        <CardTitle>Watch someone&apos;s video</CardTitle>
+        <CardDescription>
+          Check anyone&apos;s {year} video, or download it to send to them.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="relative max-w-md">
+          <Label htmlFor="year-in-review-person" className="sr-only">
+            Search by name or email
+          </Label>
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            id="year-in-review-person"
+            data-testid="year-in-review-person-search"
+            placeholder="Search by name or email"
+            className="pl-9"
+            value={person ? displayName(person) : query}
+            onChange={(e) => {
+              setPerson(null);
+              setQuery(e.target.value);
+            }}
+            autoComplete="off"
+          />
+          {!person && trimmed.length >= 2 && (
+            <div className="absolute z-10 mt-2 w-full overflow-hidden rounded-xl border bg-popover shadow-lg">
+              {searching ? (
+                <p className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                  Searching
+                </p>
+              ) : hits && hits.length > 0 ? (
+                <ul role="listbox" aria-label="People">
+                  {hits.map((hit) => (
+                    <li key={hit.id}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        className="flex w-full flex-col items-start px-4 py-2.5 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                        onClick={() => setPerson(hit)}
+                      >
+                        <span className="text-sm font-medium">
+                          {displayName(hit)}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {hit.email}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-4 py-3 text-sm text-muted-foreground">
+                  No one matches &ldquo;{trimmed}&rdquo;.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
 
-          {person &&
-            (loadingPreview ? (
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" aria-hidden />
-                Loading {displayName(person)}&apos;s year
-              </p>
-            ) : preview?.data ? (
-              <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-                <YearInReviewPlayerFrame
-                  data={preview.data}
-                  className="mx-auto max-w-[340px] lg:mx-0"
-                />
-                <YearInReviewSharePanel
-                  key={person.id}
-                  year={year}
-                  userId={person.id}
-                  heading={`${displayName(person)}'s ${year}`}
-                  canRegenerate
-                />
-              </div>
-            ) : (
-              <p
-                className="text-sm text-muted-foreground"
-                data-testid="year-in-review-preview-empty"
-              >
-                {displayName(person)} has no completed shifts in {year}, so
-                there&apos;s no video.
-              </p>
-            ))}
-        </CardContent>
-      </Card>
+        {person &&
+          (loadingPreview ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+              Loading {displayName(person)}&apos;s year
+            </p>
+          ) : preview?.data ? (
+            <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+              <YearInReviewPlayerFrame
+                data={preview.data}
+                className="mx-auto max-w-[340px] lg:mx-0"
+              />
+              <YearInReviewSharePanel
+                key={person.id}
+                year={year}
+                userId={person.id}
+                heading={`${displayName(person)}'s ${year}`}
+                canRegenerate
+              />
+            </div>
+          ) : (
+            <p
+              className="text-sm text-muted-foreground"
+              data-testid="year-in-review-preview-empty"
+            >
+              {displayName(person)} has no completed shifts in {year}, so
+              there&apos;s no video.
+            </p>
+          ))}
 
-      {person && preview?.data && (
-        <TwinRanking
-          key={person.id}
-          userId={person.id}
-          year={year}
-          name={displayName(person)}
-        />
-      )}
-    </>
+        {person && preview?.data && (
+          <TwinRanking
+            key={person.id}
+            userId={person.id}
+            year={year}
+            name={displayName(person)}
+          />
+        )}
+      </CardContent>
+    </Card>
   );
 }

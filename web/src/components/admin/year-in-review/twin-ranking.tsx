@@ -5,13 +5,6 @@ import useSWR from "swr";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   Table,
   TableBody,
   TableCaption,
@@ -51,21 +44,28 @@ export function TwinRanking({
 }) {
   const { data, isLoading } = useSWR<{ ranking: Ranking }>(
     `/api/admin/year-in-review/${userId}/twin?year=${year}`,
+    // The ranking scores every volunteer in the country against this one, so
+    // don't re-run it just because the window regained focus.
+    { revalidateOnFocus: false },
   );
   const ranking = data?.ranking;
 
   return (
-    <Card data-testid="year-in-review-twin-ranking">
-      <CardHeader>
-        <CardTitle>Why this twin</CardTitle>
-        <CardDescription>
-          The twin scene pairs {name} with whoever&apos;s year was most like
-          theirs at another restaurant. Each part of the year is scored from 0
-          to 100%, then weighted. A year too different in size to be a twin is
-          ranked below every comparable one, however well the habits line up.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <section
+      data-testid="year-in-review-twin-ranking"
+      aria-labelledby="twin-ranking-heading"
+      className="border-t pt-6"
+    >
+      <h3 id="twin-ranking-heading" className="font-semibold">
+        Why this twin
+      </h3>
+      <p className="mt-1.5 text-sm text-muted-foreground">
+        The twin scene pairs {name} with whoever&apos;s year was most like
+        theirs at another restaurant. Each part of the year is scored from 0 to
+        100%, then weighted. A year too different in size to be a twin is ranked
+        below every comparable one, however well the habits line up.
+      </p>
+      <div className="mt-5">
         {isLoading ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -186,7 +186,7 @@ export function TwinRanking({
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
