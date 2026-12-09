@@ -24,6 +24,13 @@ const CANVAS_CLASS = "served-canvas";
 const TAP_TARGETS = `.${CANVAS_CLASS}, [data-served-poster]`;
 
 /**
+ * Taps this close together count as one, so a double tap plays or pauses
+ * once instead of doing both. iPhone reports each tap of a double tap as a
+ * click of its own, so the click count can't tell them apart.
+ */
+const DOUBLE_TAP_MS = 300;
+
+/**
  * Whether the browser can put the player in fullscreen itself. iPhone can't
  * (only a real <video> goes fullscreen there), nor can a web view that
  * doesn't allow it, such as the mobile app's.
@@ -99,6 +106,9 @@ function usePageFullscreen() {
 function FullscreenIcon({ expanded }: { readonly expanded: boolean }) {
   const size = 32;
   const stroke = 6;
+  // Each corner is an L drawn through three points: `out` and `inset` are the
+  // two ends, `middle` the elbow. To expand, the elbow sits in the corner of
+  // the box; to shrink, it moves inwards and the ends reach the box's edge.
   const out = expanded ? 0 : stroke / 2;
   const middle = expanded ? stroke * 1.6 : stroke / 2;
   const inset = expanded ? stroke * 1.6 : stroke * 2;
@@ -170,6 +180,7 @@ export default function YearInReviewPlayer({
 }) {
   const playerRef = useRef<PlayerRef>(null);
   const started = useRef(false);
+  const lastTap = useRef(-Infinity);
   const [nativeFullscreen] = useState(hasFullscreenApi);
   const { expanded, toggle: toggleExpanded } = usePageFullscreen();
 
@@ -178,6 +189,9 @@ export default function YearInReviewPlayer({
   // which always counts as a user gesture.
   const onTap = useCallback((event: MouseEvent<HTMLDivElement>) => {
     if (!(event.target as Element).closest(TAP_TARGETS)) return;
+    const sinceLastTap = event.timeStamp - lastTap.current;
+    lastTap.current = event.timeStamp;
+    if (sinceLastTap < DOUBLE_TAP_MS) return;
     playerRef.current?.toggle(event);
   }, []);
 
