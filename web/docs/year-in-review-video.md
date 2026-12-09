@@ -161,6 +161,11 @@ server is slower; the proportions are what carry over.
 | With the grain, no shader backgrounds | 127 s | 41.6 MB |
 | Neither | 82 s | 2.8 MB |
 
+The sizes are all at CRF 31, the setting the grain needed, so the rows
+compare like for like. Renders now use CRF 23, where today's video is
+10.8 MB and takes the same time (152 s in the same test; a few seconds
+either way is run-to-run noise).
+
 - **Full-frame blend modes are slow without a GPU.** Most of the grain's
   time was Chrome compositing its two `mix-blend-mode` layers on the CPU:
   the same noise with plain blending took 87 ms a frame, against 159 ms
