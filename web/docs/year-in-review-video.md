@@ -351,10 +351,14 @@ scene, pulsing to the music, and film grain over everything.
   and in parallel tabs: time comes from the frame number, the mouse and
   wall clock are gone, and clicks became beats. `components/webgl.tsx`
   holds the shared canvas hook and bloom passes. Canvases draw at half
-  resolution and are scaled up. The server has no GPU, so renders pass
-  `gl: "swangle"` (SwiftShader); without it headless Chrome has no WebGL
-  and the backgrounds come out blank. Render locally with `--gl=swangle` to
-  see what the server will.
+  resolution and are scaled up. A canvas keeps its one WebGL context for as
+  long as it is on the page (React runs the hook's effect again over the
+  same canvas under Strict Mode, and when the router hides a page and shows
+  it again) and hands it back when it leaves; if the browser takes a
+  context away, the hook sets up and draws again once it is restored. The
+  server has no GPU, so renders pass `gl: "swangle"` (SwiftShader); without
+  it headless Chrome has no WebGL and the backgrounds come out blank. Render
+  locally with `--gl=swangle` to see what the server will.
 - **Grain** (`components/grain.tsx`): strong film grain from one
   monochrome noise tile, across the whole frame, transitions included, in
   two passes: `soft-light` at full strength (keeps the dark scenes deep,
