@@ -100,12 +100,15 @@ The rules (who a batch takes next, when it's finished, cores per pace, the
 estimates) are pure functions in `lib/year-in-review-batch.ts`, unit tested
 in `year-in-review-batch.test.ts`.
 
-**Size of the job:** a video takes about 6 minutes on 4 cores and comes out
-at about 41 MB (`YearInReviewVideo.sizeBytes` records each one). A year of
-1,600 volunteers is therefore roughly 65 GB of storage and a week of
-rendering at full speed, longer at a gentler pace. Supabase's default upload
-limit is 50 MB per file: keep the video under it (see the `crf` note in
-`renderVideo`) or raise the limit in the project's storage settings.
+**Size of the job:** a video takes about 3 minutes on 4 cores and comes out
+at about 11 MB (`YearInReviewVideo.sizeBytes` records each one). A year of
+1,600 volunteers is therefore roughly 17 GB of storage and three to four
+days of rendering at full speed, longer at a gentler pace. The 3 minutes is
+an estimate: with the film grain the video used to carry it took 6 on the
+server, and taking the grain off halved the time in a local benchmark (see
+"What a render spends its time on" below). The admin page's own estimates
+come from the videos actually rendered. Supabase's default upload limit is
+50 MB per file, well clear of this.
 
 ### Rendering on the server
 
@@ -141,9 +144,51 @@ wait on a render: Cloudflare cuts requests off at 100 seconds.
   picks ESM builds where the renderer `require()`s CommonJS ones. Locally,
   run `npm run video:bundle` once before asking for a video.
 - **Resources:** a render holds Chrome (~0.5-1 GB RAM) for a few minutes:
-  about 6 on 4 cores, since the shader backgrounds draw on the CPU.
+  about 3 on 4 cores, since the shader backgrounds draw on the CPU.
   Videos render on demand, or in a batch from the admin page; never all at
   once when the year is released.
+
+### What a render spends its time on
+
+Measured in December 2026 on the sample volunteer's full 60-second video,
+with the server's settings (`gl: "swangle"`, 2 tabs) on an M1 Pro. The
+server is slower; the proportions are what carry over.
+
+| Video | Render | MP4 at CRF 31 |
+|-------|--------|---------------|
+| With the grain | 308 s | 41.6 MB |
+| Without it (today's video) | 149 s | 5.6 MB |
+| With the grain, no shader backgrounds | 127 s | 41.6 MB |
+| Neither | 82 s | 2.8 MB |
+
+The sizes are all at CRF 31, the setting the grain needed, so the rows
+compare like for like. Renders now use CRF 23, where today's video is
+10.8 MB and takes the same time (152 s in the same test; a few seconds
+either way is run-to-run noise).
+
+- **Full-frame blend modes are slow without a GPU.** Most of the grain's
+  time was Chrome compositing its two `mix-blend-mode` layers on the CPU:
+  the same noise with plain blending took 87 ms a frame, against 159 ms
+  blended and 75 ms with no grain. Think twice before laying a blend mode
+  over the whole frame.
+- **Noise is what makes a file big.** The grain, not the picture, was most
+  of the 42 MB, and it forced CRF 31 to stay under Supabase's 50 MB.
+  Without it renders use CRF 23 (`remotion.config.ts` and the render
+  queue): about 11 MB, and the smooth backgrounds no longer block up.
+- **The shader backgrounds are about 45% of what's left.** The heaviest
+  are Liquid Ether (crew, docket), Gradient Waves (rhythm) and Line Spiral
+  (intro). Every volunteer gets the same backgrounds, so they could be
+  rendered once and played back as video; that hasn't been tried.
+- **More tabs don't help.** 1, 2 and 4 tabs took the same time: the tabs
+  share one software renderer, and that's the bottleneck.
+- **A faster x264 preset doesn't either:** `ultrafast` saved about 5% and
+  more than doubled the file.
+- **A GPU does:** `gl: "angle"` on the same machine rendered about four
+  times faster.
+
+To measure a change, bundle it (`npx remotion bundle --out-dir=...`) and
+time `renderMedia` over a `frameRange` with those settings, before and
+after.
 
 ### In the app
 
@@ -309,7 +354,7 @@ cream).
 Every scene's colours are in `sceneColors` in `theme.ts`.
 
 The texture follows Spotify Wrapped 2026: a moving background in every
-scene, pulsing to the music, and film grain over everything.
+scene, pulsing to the music.
 
 - **Backgrounds** (`components/background.tsx`, per scene in
   `sceneBackground` in `theme.ts`): WebGL shaders adapted from
@@ -359,17 +404,10 @@ scene, pulsing to the music, and film grain over everything.
   server has no GPU, so renders pass `gl: "swangle"` (SwiftShader); without
   it headless Chrome has no WebGL and the backgrounds come out blank. Render
   locally with `--gl=swangle` to see what the server will.
-- **Grain** (`components/grain.tsx`): strong film grain from one
-  monochrome noise tile, across the whole frame, transitions included, in
-  two passes: `soft-light` at full strength (keeps the dark scenes deep,
-  where `hard-light` turned them muddy grey) and a lighter `multiply` of
-  only the dark grains (near white, grain can only show as darker specks,
-  which soft-light barely draws). It jumps to a new offset
-  on every beat rather than every frame: grain that changes every frame or
-  two made the MP4 about 25 times bigger. Even held for a beat, the strong
-  grain is costly: at CRF 26 a full video was 82 MB, so renders use CRF 31
-  (`remotion.config.ts` and the render queue), about 43 MB with no visible
-  blocking. Keep it under 50 MB.
+- **No film grain.** Until December 2026 strong grain lay over the whole
+  frame, as two `mix-blend-mode` layers (`soft-light` and `multiply`) of
+  one noise tile. It was the costliest thing in the video and came out:
+  see "What a render spends its time on" above.
 
 The kawakawa illustration is cropped along its top edge, so it hangs from
 the top of the frame (behind Instagram's header), never mid-frame.

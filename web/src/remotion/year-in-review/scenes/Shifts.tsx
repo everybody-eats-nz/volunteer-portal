@@ -140,8 +140,15 @@ export const Shifts = ({ shifts }: YearInReviewProps) => {
       <Sound name="tally" at={TALLY_START} volume={0.4} />
       <div style={{ flex: 1 }} />
       <Rise delay={TALLY_END + 0.3}>
-        <div style={{ ...body, fontWeight: 600 }}>
-          That&apos;s {formatNumber(shifts.hours)} hours of mahi.
+        {/* The scene's second number, so it's set well above body size with
+            the figure at headline weight: at 44px it was the smallest line
+            on the card and got lost over the heat arcs behind it. */}
+        <div style={{ ...body, fontSize: 60, fontWeight: 600, lineHeight: 1.2 }}>
+          That&apos;s{" "}
+          <span style={{ fontWeight: 800 }}>
+            {formatNumber(shifts.hours)} {shifts.hours === 1 ? "hour" : "hours"}
+          </span>{" "}
+          of mahi.
         </div>
       </Rise>
     </Scene>

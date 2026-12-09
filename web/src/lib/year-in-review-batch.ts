@@ -249,9 +249,9 @@ export function describeDuration(seconds: number): string {
 
 /**
  * What a full-length video weighs when none has been measured yet: the
- * render settings aim for about 43 MB (see `renderVideo`).
+ * render settings come out at about 11 MB (see `renderVideo`).
  */
-export const TYPICAL_VIDEO_BYTES = 43 * 1024 * 1024;
+export const TYPICAL_VIDEO_BYTES = 11 * 1024 * 1024;
 
 /** "850 MB", "12.4 GB": storage, to the precision an estimate deserves. */
 export function describeBytes(bytes: number): string {

@@ -8,10 +8,10 @@ Config.setStudioPort(3200);
 // Instagram-friendly output: H.264 MP4 with broadly compatible pixel format.
 Config.setCodec("h264");
 Config.setPixelFormat("yuv420p");
-// The strong film grain is costly to encode: at 31 it (and the type) stays
-// crisp and a full video is about 43 MB; 26 made it 82 MB. Keep under 50 MB,
-// and in step with year-in-review-render.server.ts.
-Config.setCrf(31);
+// x264's own default: the smooth shader backgrounds come out clean and a
+// full video is about 11 MB. At 31 they blocked up visibly; 18 looked no
+// better for 17 MB. Keep in step with year-in-review-render.server.ts.
+Config.setCrf(23);
 Config.setVideoImageFormat("jpeg");
 Config.setJpegQuality(95);
 // Music and sound effects only: 128k AAC is plenty, and keeps the MP4 small.
