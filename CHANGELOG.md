@@ -1,3 +1,9 @@
+## [0.218.0] - 2026-12-09
+
+### Changes
+- feat(year-in-review): new music bed, plated achievements and a readability pass ([#1474](https://github.com/everybody-eats-nz/volunteer-portal/pull/1474)) by @malinmalliyawadu
+
+
 ## [0.217.0] - 2026-12-09
 
 ### Changes
