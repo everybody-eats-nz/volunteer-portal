@@ -6,12 +6,6 @@ import type { YearInReviewProps } from "../schema";
 import { colors, formatNumber, layout } from "../theme";
 import { beats } from "../timeline";
 
-const firstShiftDate = new Intl.DateTimeFormat("en-NZ", {
-  day: "numeric",
-  month: "long",
-  timeZone: "Pacific/Auckland",
-});
-
 const TALLY_WIDTH = layout.width - layout.gutter * 2;
 const TALLY_HEIGHT = 300;
 /** The first dot lands here, and the last on beat four. */
@@ -126,9 +120,6 @@ const Tally = ({ count }: { readonly count: number }) => {
 };
 
 export const Shifts = ({ shifts }: YearInReviewProps) => {
-  const { first } = shifts;
-  const where = first.location ? ` in ${first.location}` : "";
-
   return (
     <Scene id="shifts">
       <Words
@@ -151,12 +142,6 @@ export const Shifts = ({ shifts }: YearInReviewProps) => {
       <Rise delay={TALLY_END + 0.3}>
         <div style={{ ...body, fontWeight: 600 }}>
           That&apos;s {formatNumber(shifts.hours)} hours of mahi.
-        </div>
-      </Rise>
-      <Rise delay={TALLY_END + 0.55} style={{ marginTop: 12 }}>
-        <div style={body}>
-          It all started on {firstShiftDate.format(new Date(first.date))} with a{" "}
-          {first.role} shift{where}.
         </div>
       </Rise>
     </Scene>

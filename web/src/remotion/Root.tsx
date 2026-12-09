@@ -38,11 +38,6 @@ export const RemotionRoot = () => (
         completed: 38,
         hours: 121,
         nights: 34,
-        first: {
-          date: "2026-01-15T04:30:00.000Z",
-          location: "Wellington",
-          role: "Kitchen Prep",
-        },
       },
       impact: { mealsServed: 2140, foodSavedKg: 1070 },
       rhythm: {

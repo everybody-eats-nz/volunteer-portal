@@ -89,7 +89,7 @@ const Bar = ({
         style={{
           fontFamily: fonts.body,
           fontWeight: 700,
-          fontSize: 32,
+          fontSize: 36,
           marginTop: 22,
           color: busiest ? colors.sun : colors.cream,
           opacity: interpolate(
@@ -149,7 +149,7 @@ export const Rhythm = ({ rhythm }: YearInReviewProps) => {
         style={display(fitFontSize(`${weekday}s were`, 140, undefined, 0.6))}
       />
       <Rise delay={0.5} style={{ marginTop: 24 }}>
-        <div style={{ ...body, color: colors.forest200 }}>
+        <div style={body}>
           {rhythm.favouriteWeekdayCount} of your shifts landed on a {weekday}.
         </div>
       </Rise>

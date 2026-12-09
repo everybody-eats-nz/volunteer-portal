@@ -30,11 +30,6 @@ export const yearInReviewSchema = z.object({
     hours: z.number().int().nonnegative(),
     /** Distinct service nights (day + location) they volunteered on. */
     nights: z.number().int().nonnegative(),
-    first: z.object({
-      date: z.string(),
-      location: z.string().nullable(),
-      role: z.string(),
-    }),
   }),
   impact: z.object({
     /** People served on the nights they volunteered. */

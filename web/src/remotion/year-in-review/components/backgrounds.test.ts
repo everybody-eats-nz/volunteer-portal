@@ -90,6 +90,11 @@ describe("Liquid Ether strokes", () => {
     expect(strokesAt(perBurst * 3)).toHaveLength(2);
     expect(strokesAt(perBurst * 3 + 1)).toHaveLength(1);
   });
+
+  it("leaves the bursts out for a scene that wants it calm", () => {
+    const perBurst = Math.round(BEAT * 2 * 60);
+    expect(strokesAt(perBurst * 3, false)).toHaveLength(1);
+  });
 });
 
 describe("Acid Squares ripples", () => {

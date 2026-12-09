@@ -1,107 +1,255 @@
-import { random, useCurrentFrame, useVideoConfig } from "remotion";
-import { CountUp, Rise, Scene } from "../components/motion";
+import { useMemo } from "react";
+import {
+  interpolate,
+  random,
+  spring,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
+import { clamp, CountUp, easeOut, Rise, Scene } from "../components/motion";
 import { Sound } from "../components/sound";
-import { display, italic, lead } from "../components/type";
+import { body, display, italic, lead } from "../components/type";
 import type { YearInReviewProps } from "../schema";
 import { colors, fitFontSize, fonts, layout } from "../theme";
 import { beats } from "../timeline";
 
 type Achievement = YearInReviewProps["achievements"][number];
 
-/** Seconds into the scene the list starts, and the longest it takes to fill. */
+/** Seconds into the scene the first plate lands, and the longest they take. */
 const LIST_FROM = beats(2);
 const LIST_SPAN = beats(3);
-/** Lists this long or longer split into two columns. */
-const TWO_COLUMNS_FROM = 8;
-const COLUMN_GAP = 40;
 const CONTENT_WIDTH = layout.width - layout.gutter * 2;
 /**
- * Height the list may fill: the frame's safe area less the lead line, the
+ * Height the plates may fill: the frame's safe area less the lead line, the
  * headline and the space under it.
  */
-const LIST_HEIGHT =
+const TABLE_HEIGHT =
   layout.height - layout.marginTop - layout.marginBottom - 300;
+const MAX_COLUMNS = 6;
+/** The biggest a plate gets, however few there are. */
+const MAX_PLATE = 400;
+const MIN_PLATE = 60;
+/** A lone achievement gets a bigger plate, a headline name and its story. */
+const SOLO_PLATE = 460;
 
-/** When each row of the list rises in, in unlock order. */
+/** When each plate is set down, in unlock order. */
 function rowDelay(index: number, count: number): number {
   const stagger = count > 1 ? Math.min(beats(0.5), LIST_SPAN / (count - 1)) : 0;
   return LIST_FROM + index * stagger;
 }
 
+/** The name under a plate: its type size, and the room two lines take. */
+const labelSize = (plate: number) =>
+  Math.round(Math.max(28, Math.min(46, plate * 0.17)));
+const labelHeight = (plate: number) => 16 + labelSize(plate) * 1.12 * 2;
+
+export type PlateLayout = {
+  readonly columns: number;
+  readonly plate: number;
+  readonly gap: number;
+};
+
 /**
- * Every achievement unlocked this year, in the order they were unlocked:
- * one column for a short list, two from {@link TWO_COLUMNS_FROM}, with the
- * type sized so the longest name fits its column on one line.
+ * How `count` plates are laid on the table: the column count that gives
+ * the biggest plates with their names fitting underneath, leaning towards
+ * a fuller last row so a lone plate isn't left over. Plates stay 90px or
+ * more up to 30 achievements (there are fewer than that to unlock); past
+ * that they shrink towards {@link MIN_PLATE} and may run off the table.
  */
-const List = ({ achievements }: { readonly achievements: Achievement[] }) => {
-  const count = achievements.length;
-  const columns = count >= TWO_COLUMNS_FROM ? 2 : 1;
-  const columnWidth = (CONTENT_WIDTH - COLUMN_GAP * (columns - 1)) / columns;
-  const longest = Math.max(...achievements.map((a) => a.name.length));
-  // The icon takes about 1.6 font sizes of the row, the name the rest.
-  const fontSize = Math.min(
-    columns === 1 ? 84 : 40,
-    Math.floor(columnWidth / (longest * 0.55 + 1.6)),
+export function plateLayout(count: number): PlateLayout {
+  let best: PlateLayout & { score: number } = {
+    columns: 1,
+    plate: MIN_PLATE,
+    gap: 24,
+    score: 0,
+  };
+  for (let columns = 1; columns <= Math.min(MAX_COLUMNS, count); columns++) {
+    const rows = Math.ceil(count / columns);
+    const gap = columns <= 3 ? 36 : 24;
+    const cell = (CONTENT_WIDTH - gap * (columns - 1)) / columns;
+    let plate = Math.min(MAX_PLATE, Math.floor(cell) - 8);
+    while (
+      plate > MIN_PLATE &&
+      rows * (plate + labelHeight(plate)) + (rows - 1) * gap > TABLE_HEIGHT
+    ) {
+      plate -= 2;
+    }
+    const lastRow = count - (rows - 1) * columns;
+    const score = plate * (0.85 + 0.15 * (lastRow / columns));
+    if (score > best.score) best = { columns, plate, gap, score };
+  }
+  return { columns: best.columns, plate: best.plate, gap: best.gap };
+}
+
+/**
+ * One achievement served up: its emoji on a plate, set down from a little
+ * height with a ring of light as it lands, and its name underneath.
+ */
+const Plate = ({
+  achievement,
+  size,
+  delay,
+  width,
+  solo = false,
+}: {
+  readonly achievement: Achievement;
+  readonly size: number;
+  readonly delay: number;
+  readonly width: number;
+  /** The only plate on the table: its name goes big, with what it's for. */
+  readonly solo?: boolean;
+}) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const land = spring({
+    frame,
+    fps,
+    delay: delay * fps,
+    config: { damping: 12, stiffness: 190 },
+  });
+  // The ring leaves the rim as the plate touches down, and is gone in
+  // under half a second.
+  const ring = interpolate(
+    frame,
+    [(delay + 0.12) * fps, (delay + 0.55) * fps],
+    [0, 1],
+    { ...clamp, easing: easeOut },
   );
-  const rows = Math.ceil(count / columns);
-  // Rows spread to fill the frame's middle, up to a generous gap.
-  const rowHeight = fontSize * 1.2;
-  const rowGap =
-    rows > 1
-      ? Math.min(fontSize * 1.4, (LIST_HEIGHT - rows * rowHeight) / (rows - 1))
-      : 0;
+  const font = labelSize(size);
 
   return (
     <div
       style={{
-        display: "grid",
-        gridTemplateColumns: `repeat(${columns}, 1fr)`,
-        gridTemplateRows: `repeat(${rows}, auto)`,
-        // Down the first column, then the second, so it reads in order.
-        gridAutoFlow: "column",
-        columnGap: COLUMN_GAP,
-        rowGap,
+        width,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
       }}
     >
-      {achievements.map((achievement, i) => (
-        <Rise
-          key={achievement.name}
-          delay={rowDelay(i, count)}
-          distance={36}
-          style={{ display: "flex", alignItems: "center", gap: fontSize * 0.4 }}
+      <div
+        style={{
+          position: "relative",
+          width: size,
+          height: size,
+          opacity: interpolate(land, [0, 0.2], [0, 1], clamp),
+          scale: `${interpolate(land, [0, 1], [1.5, 1])}`,
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: "50%",
+            border: `${Math.max(4, size * 0.03)}px solid ${colors.sun}`,
+            opacity: ring > 0 ? 1 - ring : 0,
+            scale: `${1 + ring * 0.4}`,
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: "50%",
+            backgroundColor: colors.cream,
+            boxShadow: `0 ${size * 0.05}px ${size * 0.12}px rgba(6, 24, 15, 0.38)`,
+          }}
+        />
+        {/* The well: a fine line inside the rim, as a plate has. */}
+        <div
+          style={{
+            position: "absolute",
+            inset: size * 0.11,
+            borderRadius: "50%",
+            backgroundColor: colors.paper,
+            border: `${Math.max(1.5, size * 0.008)}px solid rgba(14, 42, 28, 0.14)`,
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: size * 0.4,
+            lineHeight: 1,
+          }}
         >
-          <div
-            style={{
-              fontSize: fontSize * 1.2,
-              lineHeight: 1,
-              width: fontSize * 1.2,
-              textAlign: "center",
-              flexShrink: 0,
-            }}
-          >
-            {achievement.icon}
-          </div>
+          {achievement.icon}
+        </div>
+      </div>
+      {solo ? (
+        <>
+          <Rise delay={delay + 0.12} distance={30} style={{ marginTop: 40 }}>
+            <div style={{ ...display(84), textAlign: "center" }}>
+              {achievement.name}
+            </div>
+          </Rise>
+          <Rise delay={delay + 0.3} distance={30} style={{ marginTop: 20 }}>
+            <div style={{ ...body, textAlign: "center", maxWidth: 720 }}>
+              {achievement.description}
+            </div>
+          </Rise>
+        </>
+      ) : (
+        <Rise delay={delay + 0.12} distance={20} style={{ marginTop: 16 }}>
           <div
             style={{
               fontFamily: fonts.body,
-              fontWeight: 600,
-              fontSize,
-              lineHeight: 1.15,
-              whiteSpace: "nowrap",
+              fontWeight: 700,
+              fontSize: font,
+              lineHeight: 1.12,
+              textAlign: "center",
+              textWrap: "balance",
+              // Room for two lines, so a row's plates stay level.
+              minHeight: font * 1.12 * 2,
             }}
           >
             {achievement.name}
           </div>
         </Rise>
+      )}
+    </div>
+  );
+};
+
+/**
+ * Every achievement unlocked this year as a plate on the table, in the
+ * order they were unlocked. Rows are centred, so a short last row sits in
+ * the middle.
+ */
+const Table = ({ achievements }: { readonly achievements: Achievement[] }) => {
+  const count = achievements.length;
+  const { columns, plate, gap } = useMemo(() => plateLayout(count), [count]);
+  const cell = (CONTENT_WIDTH - gap * (columns - 1)) / columns;
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        gap,
+      }}
+    >
+      {achievements.map((achievement, i) => (
+        <Plate
+          key={achievement.name}
+          achievement={achievement}
+          size={count === 1 ? SOLO_PLATE : plate}
+          width={cell}
+          delay={rowDelay(i, count)}
+          solo={count === 1}
+        />
       ))}
     </div>
   );
 };
 
 /**
- * When the tings play: one per row while rows arrive at least a fifth of
- * a second apart, otherwise one per half beat while the list fills, so a
- * long list doesn't turn into a buzz.
+ * When the tings play: one per plate while they land at least a fifth of
+ * a second apart, otherwise one per half beat while the table fills, so a
+ * long run doesn't turn into a buzz.
  */
 function tingTimes(count: number): number[] {
   const delays = Array.from({ length: count }, (_, i) => rowDelay(i, count));
@@ -180,7 +328,7 @@ export const Achievements = ({ achievements }: YearInReviewProps) => {
     <Scene
       id="achievements"
       backdrop={<Confetti />}
-      // Centred, so a short list sits in the middle rather than up top.
+      // Centred, so a few plates sit in the middle rather than up top.
       style={{ justifyContent: "center" }}
     >
       <Sound name="confetti" at={CONFETTI_AT} volume={0.4} />
@@ -202,7 +350,7 @@ export const Achievements = ({ achievements }: YearInReviewProps) => {
         </div>
       </Rise>
       <div style={{ marginTop: 64 }}>
-        <List achievements={achievements} />
+        <Table achievements={achievements} />
       </div>
     </Scene>
   );

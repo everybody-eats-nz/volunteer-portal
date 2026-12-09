@@ -24,12 +24,17 @@ import {
  * it forward from wherever this tab's copy has got to, or from the start
  * if asked for an earlier one. The auto demo's stroke stirs it as on the
  * web page; the click burst, a push across the stroke, lands every other
- * beat.
+ * beat unless the scene turns it off.
  */
 export type LiquidEtherStyle = {
   /** From still liquid to the fastest swirl. */
   readonly colors: readonly string[];
   readonly opacity?: number;
+  /**
+   * The push across the stroke every other beat. On unless false: a scene
+   * that wants the liquid calm behind its artwork turns it off.
+   */
+  readonly bursts?: boolean;
 };
 
 const PRESSURE_STEPS = 32;
@@ -258,10 +263,11 @@ const START_PHASE = random("liquid-ether") * 100;
 
 /**
  * The strokes stirred into the liquid in step `step` (each 1/60 s): the
- * opening sweep, then the auto demo's hand, plus a burst every other beat.
- * A pure function of the step, so every render stirs the same way.
+ * opening sweep, then the auto demo's hand, plus a burst every other beat
+ * (when `bursts`). A pure function of the step, so every render stirs the
+ * same way.
  */
-export function strokesAt(step: number): Stroke[] {
+export function strokesAt(step: number, bursts = true): Stroke[] {
   const time = step * STEP;
   const strokes: Stroke[] = [];
   if (time < OPENING_SECONDS) {
@@ -286,7 +292,7 @@ export function strokesAt(step: number): Stroke[] {
     }
     // A click burst every other beat, pushing across the hand's path.
     const stepsPerBurst = Math.round((BEAT * BURST_EVERY) / STEP);
-    if (step > 0 && step % stepsPerBurst === 0) {
+    if (bursts && step > 0 && step % stepsPerBurst === 0) {
       const heading =
         Math.atan2(to[1] - from[1], to[0] - from[0]) + Math.PI / 2;
       const dir: [number, number] = [Math.cos(heading), Math.sin(heading)];
@@ -434,12 +440,12 @@ function reset(gl: WebGL2RenderingContext, state: State) {
 }
 
 /** One 1/60 s step of the original's simulation, without viscosity. */
-function simulate(gl: WebGL2RenderingContext, state: State) {
+function simulate(gl: WebGL2RenderingContext, state: State, bursts: boolean) {
   const { velocity, pressureField } = state;
   const texel = [1 / GRID.width, 1 / GRID.height] as const;
   const swap = (pair: [Target, Target]) => pair.reverse();
 
-  for (const s of strokesAt(state.steps)) {
+  for (const s of strokesAt(state.steps, bursts)) {
     const u = state.splat.uniforms;
     gl.useProgram(state.splat.program);
     gl.uniform2f(u.uTexel, ...texel);
@@ -508,7 +514,7 @@ export const LiquidEther = ({
     gl.disable(gl.BLEND);
     const goal = Math.round(t / STEP);
     if (goal < state.steps) reset(gl, state);
-    while (state.steps < goal) simulate(gl, state);
+    while (state.steps < goal) simulate(gl, state, style.bursts ?? true);
 
     const key = style.colors.join(",");
     if (key !== state.paletteKey) {

@@ -18,11 +18,6 @@ const everything: YearInReviewProps = {
     completed: 12,
     hours: 40,
     nights: 12,
-    first: {
-      date: "2026-01-15T04:30:00.000Z",
-      location: "Wellington",
-      role: "Kitchen Prep",
-    },
   },
   impact: { mealsServed: 900, foodSavedKg: 450 },
   rhythm: {

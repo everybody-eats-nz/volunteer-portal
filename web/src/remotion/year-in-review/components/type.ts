@@ -34,6 +34,14 @@ export const display = (fontSize: number): CSSProperties => ({
   textWrap: "balance",
 });
 
+/**
+ * A soft dark halo for a line a bright background can drift behind (the
+ * intro's spiral, the docket's liquid), so it stays readable.
+ */
+export const halo: CSSProperties = {
+  textShadow: "0 2px 14px rgba(11, 43, 24, 0.9), 0 0 4px rgba(11, 43, 24, 0.7)",
+};
+
 /** The italic phrase inside a display line. */
 export const italic: CSSProperties = {
   fontStyle: "italic",

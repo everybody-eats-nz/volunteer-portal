@@ -9,7 +9,7 @@ import {
 } from "remotion";
 import { clamp, Rise, Scene } from "../components/motion";
 import { Sound } from "../components/sound";
-import { lead } from "../components/type";
+import { halo, lead } from "../components/type";
 import type { YearInReviewProps } from "../schema";
 import { colors, fonts, formatNumber, layout } from "../theme";
 import { beats } from "../timeline";
@@ -285,7 +285,14 @@ export const Docket = (props: YearInReviewProps) => {
         </PrintOut>
       </div>
       <Rise delay={STAMP_AT + 0.5} style={{ marginTop: 32 }}>
-        <div style={{ ...lead, textAlign: "center" }}>
+        <div
+          style={{
+            ...lead,
+            textAlign: "center",
+            // The liquid's brightest colour drifts behind this line.
+            ...halo,
+          }}
+        >
           Share your year, and bring a mate next time.
         </div>
       </Rise>

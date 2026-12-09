@@ -3,7 +3,7 @@ import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { clamp, easeOut, Grow, Rise, Scene, Words } from "../components/motion";
 import { PhotoCard } from "../components/photo";
 import { Sound } from "../components/sound";
-import { body, display, lead } from "../components/type";
+import { display, lead } from "../components/type";
 import type { YearInReviewProps } from "../schema";
 import { shiftTypePhoto } from "../shift-photos";
 import { colors, fitFontSize, fonts, layout } from "../theme";
@@ -23,13 +23,36 @@ const HEADLINE_MIN = 96;
 const CHAR_WIDTH = 0.52;
 const CONTENT_WIDTH = layout.width - layout.gutter * 2;
 const PHOTO = 380;
-const RANKED = 3;
+/** Height one ranked row takes at full size: name, bar, and the gaps. */
+const ROW_HEIGHT = 91;
+/** Vertical room under the role name for the whole ranking. */
+const RANKING_HEIGHT = 840;
+/** Rows shrink to this share of full size before they stop fitting. */
+const MIN_ROW_SCALE = 0.8;
+/** The ranking takes this long to fill, however many rows it has. */
+const RANKING_SPAN = 1.6;
 
-/** "Glen Innes", "Glen Innes and Onehunga", "A, B and C". */
-const listNames = (names: string[]) =>
-  names.length <= 1
-    ? (names[0] ?? "")
-    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+export type RankingLayout = {
+  /** One column beside the photo, or two across the frame without it. */
+  readonly columns: 1 | 2;
+  readonly rowScale: number;
+};
+
+/**
+ * How `count` ranked roles are laid out. Every role is listed: rows tighten
+ * to stay on screen, and a list too long for that drops the photo and runs
+ * down two columns instead.
+ */
+export function rankingLayout(count: number): RankingLayout {
+  const scaleFor = (rows: number) =>
+    Math.min(1, RANKING_HEIGHT / (rows * ROW_HEIGHT));
+  const single = scaleFor(count);
+  if (single >= MIN_ROW_SCALE) return { columns: 1, rowScale: single };
+  return {
+    columns: 2,
+    rowScale: Math.max(MIN_ROW_SCALE, scaleFor(Math.ceil(count / 2))),
+  };
+}
 
 /**
  * The role name running edge to edge as a giant ticker, the way an order
@@ -156,10 +179,11 @@ const RoleName = ({ name }: { readonly name: string }) => {
   );
 };
 
-export const Roles = ({ roles, locations }: YearInReviewProps) => {
+export const Roles = ({ roles }: YearInReviewProps) => {
   const [top] = roles;
-  const ranked = roles.slice(0, RANKED);
-  const [home, ...elsewhere] = locations;
+  const { columns, rowScale } = rankingLayout(roles.length);
+  const stagger =
+    roles.length > 1 ? Math.min(0.12, RANKING_SPAN / (roles.length - 1)) : 0;
 
   return (
     <Scene id="roles">
@@ -171,60 +195,59 @@ export const Roles = ({ roles, locations }: YearInReviewProps) => {
       <div
         style={{
           display: "flex",
-          alignItems: "center",
+          alignItems: "flex-start",
           gap: 44,
           marginTop: 40,
         }}
       >
-        {/* The same photo the app shows on this shift type. */}
-        <PhotoCard
-          photo={shiftTypePhoto(top.name)}
-          delay={0.5}
-          style={{ width: PHOTO, height: PHOTO, flexShrink: 0 }}
-        />
-        {ranked.length > 1 && (
+        {columns === 1 && (
+          // The same photo the app shows on this shift type.
+          <PhotoCard
+            photo={shiftTypePhoto(top.name)}
+            delay={0.5}
+            style={{ width: PHOTO, height: PHOTO, flexShrink: 0 }}
+          />
+        )}
+        {roles.length > 1 && (
           <div
             style={{
               flex: 1,
               minWidth: 0,
-              display: "flex",
-              flexDirection: "column",
-              gap: 22,
+              display: "grid",
+              gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${Math.ceil(roles.length / columns)}, auto)`,
+              // Down the first column, then the second, so it reads in order.
+              gridAutoFlow: "column",
+              columnGap: 44,
+              rowGap: 22 * rowScale,
             }}
           >
-            {ranked.map((role, i) => (
-              <Rise key={role.name} delay={0.9 + i * 0.12} distance={30}>
+            {roles.map((role, i) => (
+              <Rise key={role.name} delay={0.9 + i * stagger} distance={30}>
                 <div
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
+                    alignItems: "flex-start",
                     gap: 16,
                     fontFamily: fonts.body,
-                    fontWeight: i === 0 ? 700 : 500,
-                    fontSize: 34,
+                    fontWeight: i === 0 ? 800 : 600,
+                    fontSize: 36 * rowScale,
                     lineHeight: 1.2,
-                    marginBottom: 10,
+                    marginBottom: 10 * rowScale,
                   }}
                 >
-                  <span
-                    style={{
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {role.name}
-                  </span>
+                  <span style={{ minWidth: 0 }}>{role.name}</span>
                   <span style={{ fontVariantNumeric: "tabular-nums" }}>
                     {role.count}
                   </span>
                 </div>
                 <Grow
                   axis="x"
-                  delay={1 + i * 0.12}
+                  delay={1 + i * stagger}
                   style={{
-                    height: 16,
-                    borderRadius: 8,
+                    height: 16 * rowScale,
+                    borderRadius: 8 * rowScale,
                     width: `${(role.count / top.count) * 100}%`,
                     backgroundColor:
                       i === 0 ? colors.forest700 : "rgba(14, 42, 28, 0.3)",
@@ -235,19 +258,6 @@ export const Roles = ({ roles, locations }: YearInReviewProps) => {
           </div>
         )}
       </div>
-      {home && (
-        // Any room the row leaves goes above this, never less than 40px.
-        <Rise delay={1.8} style={{ marginTop: "auto", paddingTop: 40 }}>
-          <div style={{ ...body, fontWeight: 600 }}>
-            Home kitchen: {home.name}
-          </div>
-          {elsewhere.length > 0 && (
-            <div style={{ ...body, marginTop: 8 }}>
-              You also helped out at {listNames(elsewhere.map((l) => l.name))}.
-            </div>
-          )}
-        </Rise>
-      )}
     </Scene>
   );
 };
