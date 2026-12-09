@@ -1,7 +1,6 @@
 import type { ComponentType } from "react";
 import { linearTiming, TransitionSeries } from "@remotion/transitions";
 import { AbsoluteFill } from "remotion";
-import { Grain } from "./components/grain";
 import { push } from "./components/push";
 import { Music, Sound } from "./components/sound";
 import { Achievements } from "./scenes/Achievements";
@@ -81,8 +80,6 @@ export const YearInReview = (props: YearInReviewProps) => {
               ];
         })}
       </TransitionSeries>
-      {/* One layer of grain over everything, transitions included. */}
-      <Grain />
       <Music durationInFrames={getDurationInFrames(props)} />
     </AbsoluteFill>
   );

@@ -16,8 +16,8 @@ import {
  * Squares (reactbits.dev, MIT + Commons Clause); see ./webgl for what
  * changed. The original sends a ripple out every few seconds and on a
  * click; here one rolls out every other beat, and the hover dent and the
- * camera following the mouse are gone. Its grain is off: the video lays
- * its own over every scene.
+ * camera following the mouse are gone. Its grain is off: grain is the
+ * costliest thing to render and encode, and the video has none.
  */
 export type AcidSquaresStyle = {
   /** The tiles. */

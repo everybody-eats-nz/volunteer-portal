@@ -102,7 +102,7 @@ export type VideoJob = Pick<
  * changing, so finished videos render again in the new design.
  */
 export const VIDEO_DESIGN =
-  "2026-12b grain, mixed shader backgrounds, Figtree, plated achievements, twin avatars, regulars on aurora, strong grain, Upbeat music bed at 120 BPM, readability pass";
+  "2026-12c no grain, mixed shader backgrounds, Figtree, plated achievements, twin avatars, regulars on aurora, Upbeat music bed at 120 BPM, readability pass";
 
 export function hashProps(props: YearInReviewProps): string {
   return createHash("sha256")
@@ -881,10 +881,10 @@ async function renderVideo({
     outputLocation,
     codec: "h264",
     pixelFormat: "yuv420p",
-    // The strong film grain is costly to encode: 31 keeps it, and the type,
-    // crisp at about 43 MB for a full video (26 made it 82 MB). Keep under
-    // 50 MB, and in step with remotion.config.ts.
-    crf: 31,
+    // x264's own default: the smooth shader backgrounds come out clean and
+    // a full video is about 11 MB. At 31 they blocked up visibly; 18 looked
+    // no better for 17 MB. Keep in step with remotion.config.ts.
+    crf: 23,
     imageFormat: "jpeg",
     jpegQuality: 90,
     chromiumOptions,
