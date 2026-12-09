@@ -1,11 +1,13 @@
+import { Img, staticFile } from "remotion";
 import { Avatar } from "../components/avatar";
 import { Pop, Rise, Scene, useSquash, Words } from "../components/motion";
 import { Sound } from "../components/sound";
-import { display, lead } from "../components/type";
+import { display, halo, lead } from "../components/type";
 import type { YearInReviewProps } from "../schema";
 import { colors, fitFontSize, layout } from "../theme";
 import { beats } from "../timeline";
 
+const LOGO_WIDTH = 220;
 /** The volunteer's photo, or their initial, above the greeting. */
 const AVATAR = 230;
 const GREETING_MAX = 150;
@@ -49,57 +51,65 @@ export const Intro = ({ firstName, photoUrl, year }: YearInReviewProps) => {
       reveal={0}
       style={{ alignItems: "center", textAlign: "center" }}
     >
-      <Pop delay={0.2}>
-        {/* Peach behind an initial, so the year stays the only sun. */}
-        <Avatar
-          name={firstName}
-          photoUrl={photoUrl}
-          size={AVATAR}
-          fill={colors.peach}
+      <Rise delay={0.1} distance={24}>
+        <Img
+          src={staticFile("logo.svg")}
+          style={{ width: LOGO_WIDTH, display: "block" }}
         />
-      </Pop>
-      <Words
-        text={["Kia ora,", { italic: firstName }]}
-        delay={0.4}
-        style={{
-          ...display(
-            fitFontSize(
-              greeting,
-              GREETING_MAX,
-              undefined,
-              GREETING_CHAR_WIDTH,
-              GREETING_MIN,
-            ),
-          ),
-          marginTop: 36,
-        }}
-      />
+      </Rise>
+      {/* One poster under the logo: who, which year, and what this is. */}
       <div
         style={{
           flex: 1,
           display: "flex",
+          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <Year year={year} />
-      </div>
-      <Rise delay={1.3}>
-        <div
+        <Pop delay={0.2}>
+          {/* Peach behind an initial, so the year stays the only sun. */}
+          <Avatar
+            name={firstName}
+            photoUrl={photoUrl}
+            size={AVATAR}
+            fill={colors.peach}
+          />
+        </Pop>
+        <Words
+          text={["Kia ora,", { italic: firstName }]}
+          delay={0.4}
           style={{
-            ...lead,
-            fontSize: 58,
-            fontWeight: 700,
-            color: colors.paper,
-            // The spiral's bright strands run behind this line, so lift it
-            // off them with a soft dark halo.
-            textShadow:
-              "0 2px 14px rgba(11, 43, 24, 0.9), 0 0 4px rgba(11, 43, 24, 0.7)",
+            ...display(
+              fitFontSize(
+                greeting,
+                GREETING_MAX,
+                undefined,
+                GREETING_CHAR_WIDTH,
+                GREETING_MIN,
+              ),
+            ),
+            marginTop: 36,
           }}
-        >
-          Here&apos;s your year, served
+        />
+        <div style={{ marginTop: 28 }}>
+          <Year year={year} />
         </div>
-      </Rise>
+        <Rise delay={1.3} style={{ marginTop: 20 }}>
+          <div
+            style={{
+              ...lead,
+              fontSize: 58,
+              fontWeight: 700,
+              color: colors.paper,
+              // The spiral's bright strands run behind this line.
+              ...halo,
+            }}
+          >
+            Here&apos;s your year, served
+          </div>
+        </Rise>
+      </div>
     </Scene>
   );
 };

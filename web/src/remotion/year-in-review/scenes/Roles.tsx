@@ -25,10 +25,34 @@ const CONTENT_WIDTH = layout.width - layout.gutter * 2;
 const PHOTO = 380;
 /** Height one ranked row takes at full size: name, bar, and the gaps. */
 const ROW_HEIGHT = 91;
-/** Vertical room beside the photo for the whole ranking. */
+/** Vertical room under the role name for the whole ranking. */
 const RANKING_HEIGHT = 840;
 /** Rows shrink to this share of full size before they stop fitting. */
 const MIN_ROW_SCALE = 0.8;
+/** The ranking takes this long to fill, however many rows it has. */
+const RANKING_SPAN = 1.6;
+
+export type RankingLayout = {
+  /** One column beside the photo, or two across the frame without it. */
+  readonly columns: 1 | 2;
+  readonly rowScale: number;
+};
+
+/**
+ * How `count` ranked roles are laid out. Every role is listed: rows tighten
+ * to stay on screen, and a list too long for that drops the photo and runs
+ * down two columns instead.
+ */
+export function rankingLayout(count: number): RankingLayout {
+  const scaleFor = (rows: number) =>
+    Math.min(1, RANKING_HEIGHT / (rows * ROW_HEIGHT));
+  const single = scaleFor(count);
+  if (single >= MIN_ROW_SCALE) return { columns: 1, rowScale: single };
+  return {
+    columns: 2,
+    rowScale: Math.max(MIN_ROW_SCALE, scaleFor(Math.ceil(count / 2))),
+  };
+}
 
 /**
  * The role name running edge to edge as a giant ticker, the way an order
@@ -157,11 +181,9 @@ const RoleName = ({ name }: { readonly name: string }) => {
 
 export const Roles = ({ roles }: YearInReviewProps) => {
   const [top] = roles;
-  // Every role is listed; a long list tightens its rows to stay on screen.
-  const rowScale = Math.max(
-    MIN_ROW_SCALE,
-    Math.min(1, RANKING_HEIGHT / (roles.length * ROW_HEIGHT)),
-  );
+  const { columns, rowScale } = rankingLayout(roles.length);
+  const stagger =
+    roles.length > 1 ? Math.min(0.12, RANKING_SPAN / (roles.length - 1)) : 0;
 
   return (
     <Scene id="roles">
@@ -178,24 +200,30 @@ export const Roles = ({ roles }: YearInReviewProps) => {
           marginTop: 40,
         }}
       >
-        {/* The same photo the app shows on this shift type. */}
-        <PhotoCard
-          photo={shiftTypePhoto(top.name)}
-          delay={0.5}
-          style={{ width: PHOTO, height: PHOTO, flexShrink: 0 }}
-        />
+        {columns === 1 && (
+          // The same photo the app shows on this shift type.
+          <PhotoCard
+            photo={shiftTypePhoto(top.name)}
+            delay={0.5}
+            style={{ width: PHOTO, height: PHOTO, flexShrink: 0 }}
+          />
+        )}
         {roles.length > 1 && (
           <div
             style={{
               flex: 1,
               minWidth: 0,
-              display: "flex",
-              flexDirection: "column",
-              gap: 22 * rowScale,
+              display: "grid",
+              gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${Math.ceil(roles.length / columns)}, auto)`,
+              // Down the first column, then the second, so it reads in order.
+              gridAutoFlow: "column",
+              columnGap: 44,
+              rowGap: 22 * rowScale,
             }}
           >
             {roles.map((role, i) => (
-              <Rise key={role.name} delay={0.9 + i * 0.12} distance={30}>
+              <Rise key={role.name} delay={0.9 + i * stagger} distance={30}>
                 <div
                   style={{
                     display: "flex",
@@ -216,7 +244,7 @@ export const Roles = ({ roles }: YearInReviewProps) => {
                 </div>
                 <Grow
                   axis="x"
-                  delay={1 + i * 0.12}
+                  delay={1 + i * stagger}
                   style={{
                     height: 16 * rowScale,
                     borderRadius: 8 * rowScale,

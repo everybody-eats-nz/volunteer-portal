@@ -82,19 +82,11 @@ export function summariseShifts(shifts: CompletedShift[]) {
     weekdays[nz.getDay()]++;
   }
   const favouriteWeekday = indexOfMax(weekdays);
-  const first = sorted[0];
 
   return {
     completed: sorted.length,
     hours: displayHours(totalShiftHours(sorted)),
     nights: new Set(sorted.map((s) => nightKey(s.start, s.location))).size,
-    first: first
-      ? {
-          date: first.start.toISOString(),
-          location: first.location,
-          role: first.role,
-        }
-      : null,
     months,
     busiestMonth: indexOfMax(months),
     favouriteWeekday,

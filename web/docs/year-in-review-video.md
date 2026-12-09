@@ -94,11 +94,11 @@ sample volunteer when no `--props` is passed. Renders land in `out/` as
 
 | Scene | Data | Shown when |
 |-------|------|-----------|
-| Intro | Avatar (profile photo, else their initial), first name, year | Always |
+| Intro | Logo, avatar (profile photo, else their initial), first name, year | Always |
 | Shifts | Completed shifts, hours | Always |
 | Meals | People served on their nights (all report types) and food saved | They have day reports |
 | Rhythm | Shifts per month, favourite weekday | Always |
-| Roles | Every shift type ranked by count | Always |
+| Roles | Every shift type ranked by count, beside the go-to role's photo; 12 or more run down two columns without the photo (`rankingLayout`) | Always |
 | Crew | Volunteers on the same nights, and the friends made that year (up to 5 faces, then "+N more") | Anyone else was on |
 | Regulars | Their regular crew: the top 3 friends by shared nights, with how many, the night they usually shared and the shift type they most often worked together | A friend shared a night |
 | Twin | Their near-anonymous "mahi twin" (initials only) from another restaurant (see below) | They have a home restaurant and someone at another one matches |
@@ -162,7 +162,8 @@ Scenes flick up over each other like story cards: the next scene pushes
 the last up off the top of the frame on the beat (`components/push.tsx`),
 and each scene's entrances wait until it has mostly arrived
 (`REVEAL_SECONDS` in `components/motion.tsx`). The intro is a type poster:
-the greeting, and the year as big as the frame allows, landing with a thump.
+the logo up top, then one centred group of the avatar, the greeting, the year
+as big as the frame allows (landing with a thump) and the tagline right under it.
 
 Photos sit in rounded cards with a slow push-in (`components/photo.tsx`):
 the photo the mobile app shows on the volunteer's go-to shift type in the
@@ -291,8 +292,8 @@ kept) to sit on the 120 BPM grid, and trimmed to start on its first full-groove
 beat (3.655 s in), 62 seconds long. Confirm the licence on the track's page
 (Pixabay Content License, no attribution) before shipping, and note that
 Instagram may still Content ID match registered Pixabay tracks. The synthesised
-bed below is still generated to `music.mp3` as the fallback; point `Music` in
-`components/sound.tsx` back at it to revert.
+bed below is still generated to `music.mp3` as the fallback; set `MUSIC_FILE`
+in `components/sound.tsx` back to it (and `MUSIC_VOLUME` to 0.3) to revert.
 
 The synthesised music is a 120 BPM house-pop groove in D (Bm G D A): four-on-the-floor
 kick, claps on two and four, offbeat hats and bass, and wide saw chords

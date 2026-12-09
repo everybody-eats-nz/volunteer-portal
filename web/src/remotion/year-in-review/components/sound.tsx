@@ -84,13 +84,17 @@ export const Sound = ({
   );
 };
 
+/**
+ * The music bed, in `public/year-in-review/audio/`: 62 seconds, longer than
+ * any video. `music-hitslab.mp3` is the licensed track on trial (see the
+ * docs); swap in `music.mp3`, the synthesised bed, with a volume of 0.3 to
+ * go back.
+ */
+const MUSIC_FILE = "music-hitslab.mp3";
 /** How loud the music sits under the effects. */
 const MUSIC_VOLUME = 0.38;
 
-/**
- * The music bed (`music-hitslab.mp3`, 62 seconds, longer than any video) under the
- * whole video, faded in at the start and out at the end.
- */
+/** The music bed under the whole video, faded in at the start and out at the end. */
 export const Music = ({
   durationInFrames,
 }: {
@@ -100,7 +104,7 @@ export const Music = ({
 
   return (
     <Html5Audio
-      src={staticFile("year-in-review/audio/music-hitslab.mp3")}
+      src={staticFile(`year-in-review/audio/${MUSIC_FILE}`)}
       volume={(frame) =>
         interpolate(
           frame,

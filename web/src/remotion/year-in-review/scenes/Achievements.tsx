@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   interpolate,
   random,
@@ -51,7 +52,9 @@ export type PlateLayout = {
 /**
  * How `count` plates are laid on the table: the column count that gives
  * the biggest plates with their names fitting underneath, leaning towards
- * a fuller last row so a lone plate isn't left over.
+ * a fuller last row so a lone plate isn't left over. Plates stay 90px or
+ * more up to 30 achievements (there are fewer than that to unlock); past
+ * that they shrink towards {@link MIN_PLATE} and may run off the table.
  */
 export function plateLayout(count: number): PlateLayout {
   let best: PlateLayout & { score: number } = {
@@ -217,7 +220,7 @@ const Plate = ({
  */
 const Table = ({ achievements }: { readonly achievements: Achievement[] }) => {
   const count = achievements.length;
-  const { columns, plate, gap } = plateLayout(count);
+  const { columns, plate, gap } = useMemo(() => plateLayout(count), [count]);
   const cell = (CONTENT_WIDTH - gap * (columns - 1)) / columns;
 
   return (

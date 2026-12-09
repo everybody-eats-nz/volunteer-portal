@@ -222,7 +222,6 @@ export async function getVolunteerYearInReview(
       completed: summary.completed,
       hours: summary.hours,
       nights: summary.nights,
-      first: summary.first!,
     },
     impact: {
       mealsServed,

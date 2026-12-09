@@ -9,7 +9,7 @@ import {
 } from "remotion";
 import { clamp, Rise, Scene } from "../components/motion";
 import { Sound } from "../components/sound";
-import { lead } from "../components/type";
+import { halo, lead } from "../components/type";
 import type { YearInReviewProps } from "../schema";
 import { colors, fonts, formatNumber, layout } from "../theme";
 import { beats } from "../timeline";
@@ -289,10 +289,8 @@ export const Docket = (props: YearInReviewProps) => {
           style={{
             ...lead,
             textAlign: "center",
-            // The liquid's brightest colour drifts behind this line, so
-            // lift it off with a soft dark halo.
-            textShadow:
-              "0 2px 14px rgba(11, 43, 24, 0.9), 0 0 4px rgba(11, 43, 24, 0.7)",
+            // The liquid's brightest colour drifts behind this line.
+            ...halo,
           }}
         >
           Share your year, and bring a mate next time.

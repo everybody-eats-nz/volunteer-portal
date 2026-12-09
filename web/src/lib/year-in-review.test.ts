@@ -108,15 +108,6 @@ describe("summariseShifts", () => {
     expect(summary.hours).toBe(11);
   });
 
-  it("finds the first shift regardless of input order", () => {
-    const summary = summariseShifts([...shifts].reverse());
-    expect(summary.first).toEqual({
-      date: "2026-02-06T04:30:00.000Z",
-      location: "Wellington",
-      role: "Kitchen Prep",
-    });
-  });
-
   it("buckets months and weekdays in NZ time", () => {
     const summary = summariseShifts(shifts);
     expect(summary.months.slice(0, 4)).toEqual([0, 3, 1, 0]);
