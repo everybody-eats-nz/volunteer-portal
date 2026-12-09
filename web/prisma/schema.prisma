@@ -185,6 +185,7 @@ model User {
 
   // Year in mahi videos rendered for them, one per year.
   yearInReviewVideos YearInReviewVideo[]
+  yearInReviewBatches YearInReviewBatch[] @relation("YearInReviewBatchCreator")
 
   // Shift applications this admin approved, waitlisted or declined
   respondedSignups Signup[] @relation("SignupResponder")
@@ -1746,7 +1747,7 @@ enum YearInReviewVideoStatus {
   FAILED
 }
 
-// One person's "Year in mahi" MP4 for one year. Rendered on demand inside the
+// One person's "Everybody Eats, Served" MP4 for one year. Rendered inside the
 // web container (lib/year-in-review-render.server.ts), one at a time, and kept
 // until their year's stats change. See docs/year-in-review-video.md.
 model YearInReviewVideo {
@@ -1760,19 +1761,74 @@ model YearInReviewVideo {
   // so an unchanged year reuses the finished file.
   props       Json
   propsHash   String
+  // VIDEO_DESIGN when `propsHash` was made: a finished video with an older
+  // one is out of date, which the admin page counts without rebuilding
+  // anyone's numbers.
+  design      String?
+  // Queued by an admin batch with nobody waiting on it. The render loop takes
+  // these last, holds them while batches are paused, and interrupts one for a
+  // video someone asked for. Cleared as soon as its owner asks for it.
+  bulk        Boolean                 @default(false)
+  // The batch that queued this render, until the batch has counted its
+  // outcome. Null for videos people asked for, and once counted.
+  batchId     String?
   // Where the finished MP4 lives in video storage; null until READY.
   storagePath String?
+  // Size of that file, so the admin page can say how much storage the
+  // videos use. Null for videos made before sizes were recorded.
+  sizeBytes   Int?
   error       String?
   startedAt   DateTime?
   renderedAt  DateTime?
   createdAt   DateTime                @default(now())
   updatedAt   DateTime                @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batch YearInReviewBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
 
   @@unique([userId, year])
   // The render queue picks the oldest QUEUED job.
   @@index([status, updatedAt])
+  // The admin page reads a whole year's videos at once.
+  @@index([year])
+}
+
+enum YearInReviewBatchScope {
+  // People with no finished video: never made, or the last render failed.
+  MISSING
+  // Finished videos made before the current VIDEO_DESIGN.
+  OUTDATED
+  // Everyone, whether or not they have a video.
+  ALL
+}
+
+// A run of videos an admin asked for ahead of time: "the next 25 people
+// without one". The render loop takes people into the batch one at a time
+// (most shifts first), so stopping it leaves nothing queued, and each video is
+// made from that moment's numbers. One batch is open at a time.
+model YearInReviewBatch {
+  id          String                 @id @default(cuid())
+  year        Int
+  scope       YearInReviewBatchScope
+  // How many videos were asked for. Lowered to `started` if the batch runs
+  // out of people first.
+  size        Int
+  // Videos handed to the renderer so far, and how they ended.
+  started     Int                    @default(0)
+  ready       Int                    @default(0)
+  failed      Int                    @default(0)
+  createdById String?
+  createdAt   DateTime               @default(now())
+  // Stopped early by an admin: takes no one new, but a started video finishes.
+  cancelledAt DateTime?
+  // Every started video is accounted for and no more will start.
+  finishedAt  DateTime?
+
+  createdBy User?               @relation("YearInReviewBatchCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  videos    YearInReviewVideo[]
+
+  // The open batch is the one with no finishedAt.
+  @@index([finishedAt, createdAt])
 }
 
 // What a shift deletion removed, kept so an admin can put it back. One row per
