@@ -634,11 +634,14 @@ export async function hasYearInReview(
   return shift !== null;
 }
 
-/** Ids of everyone (any role) who has a video for `year`. */
-export async function listYearInReviewPeople(
+/**
+ * Everyone (any role) who has a video for `year`, with how many shifts they
+ * completed in it.
+ */
+export async function listYearInReviewShiftCounts(
   year: number,
   now: Date = new Date(),
-): Promise<string[]> {
+): Promise<{ userId: string; shifts: number }[]> {
   const range = nzYearRange(year);
   const people = await prisma.signup.groupBy({
     by: ["userId"],
@@ -646,8 +649,17 @@ export async function listYearInReviewPeople(
       status: "CONFIRMED",
       shift: { start: { gte: range.start, lt: range.end }, end: { lt: now } },
     },
+    _count: { _all: true },
   });
-  return people.map((p) => p.userId);
+  return people.map((p) => ({ userId: p.userId, shifts: p._count._all }));
+}
+
+/** Ids of everyone (any role) who has a video for `year`. */
+export async function listYearInReviewPeople(
+  year: number,
+  now: Date = new Date(),
+): Promise<string[]> {
+  return (await listYearInReviewShiftCounts(year, now)).map((p) => p.userId);
 }
 
 /** How many people (any role) have a video for `year`. */
@@ -655,5 +667,5 @@ export async function countYearInReviewPeople(
   year: number,
   now: Date = new Date(),
 ): Promise<number> {
-  return (await listYearInReviewPeople(year, now)).length;
+  return (await listYearInReviewShiftCounts(year, now)).length;
 }

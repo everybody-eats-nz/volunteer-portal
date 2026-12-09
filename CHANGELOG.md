@@ -1,3 +1,9 @@
+## [0.220.0] - 2026-12-09
+
+### Changes
+- feat(year-in-review): redesign the Served admin page and render videos in batches ([#1476](https://github.com/everybody-eats-nz/volunteer-portal/pull/1476)) by @malinmalliyawadu
+
+
 ## [0.219.0] - 2026-12-09
 
 ### Changes

@@ -1,74 +1,62 @@
 import { after, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 import { z } from "zod";
-import { authOptions } from "@/lib/auth-options";
+import { requireYearInReviewManager } from "@/lib/year-in-review-access.server";
+import { BATCH_SCOPES, MAX_BATCH_SIZE } from "@/lib/year-in-review-batch";
 import {
   drainRenderQueue,
-  getBatchStatus,
+  getOpenBatch,
   startBatch,
+  stopBatch,
 } from "@/lib/year-in-review-render.server";
-import {
-  canManageYearInReview,
-  selectableYears,
-} from "@/lib/year-in-review-settings";
+import { selectableYears } from "@/lib/year-in-review-settings";
 
 const bodySchema = z.object({
   year: z.number().int(),
-  mode: z.enum(["missing", "all"]),
+  scope: z.enum(BATCH_SCOPES),
+  size: z.number().int().min(1).max(MAX_BATCH_SIZE),
 });
 
-async function adminOnly() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user || !canManageYearInReview(session.user)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
-  }
-  return null;
-}
-
 /**
- * GET /api/admin/year-in-review/batch?year=2026
+ * POST /api/admin/year-in-review/batch  { year, scope, size }
  *
- * How many of the year's videos are finished, waiting, rendering or failed.
- * Also nudges the render loop, so work left by a restart gets picked up.
- */
-export async function GET(request: Request) {
-  const denied = await adminOnly();
-  if (denied) return denied;
-
-  const year = Number(new URL(request.url).searchParams.get("year"));
-  if (!selectableYears().includes(year)) {
-    return NextResponse.json({ error: "Invalid year" }, { status: 400 });
-  }
-  const status = await getBatchStatus(year);
-  if (status.queued + status.rendering > 0) {
-    after(() => drainRenderQueue());
-  }
-  return NextResponse.json(status);
-}
-
-/**
- * POST /api/admin/year-in-review/batch  { year, mode: "missing" | "all" }
- *
- * Queues videos for everyone with one that year: "missing" for people
- * without a finished video, "all" to render everyone's again. Renders run one
- * at a time in the background.
+ * Starts a batch: up to `size` videos for the year, for people without one
+ * ("MISSING"), with one made before the current design ("OUTDATED"), or
+ * everyone ("ALL"). They render one at a time in the background, most shifts
+ * first. One batch runs at a time: 409 while another is open.
  */
 export async function POST(request: Request) {
-  const denied = await adminOnly();
-  if (denied) return denied;
+  const manager = await requireYearInReviewManager();
+  if (manager instanceof NextResponse) return manager;
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !selectableYears().includes(parsed.data.year)) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  if (!startBatch(parsed.data.year, parsed.data.mode)) {
+  const batch = await startBatch({ ...parsed.data, adminId: manager.id });
+  if (!batch) {
     return NextResponse.json(
-      { error: "A batch is already being queued" },
+      { error: "A batch is already under way" },
       { status: 409 },
     );
   }
-  return NextResponse.json(await getBatchStatus(parsed.data.year), {
-    status: 202,
-  });
+  after(() => drainRenderQueue());
+  return NextResponse.json({ id: batch.id }, { status: 201 });
+}
+
+/**
+ * DELETE /api/admin/year-in-review/batch
+ *
+ * Stops the batch under way. It takes no one new; a video it had already
+ * started still finishes.
+ */
+export async function DELETE() {
+  const manager = await requireYearInReviewManager();
+  if (manager instanceof NextResponse) return manager;
+
+  const batch = await getOpenBatch();
+  if (!batch || !(await stopBatch(batch.id))) {
+    return NextResponse.json({ error: "No batch under way" }, { status: 404 });
+  }
+  return NextResponse.json({ id: batch.id });
 }

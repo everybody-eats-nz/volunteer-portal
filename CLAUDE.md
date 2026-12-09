@@ -213,7 +213,7 @@ Rate limiting available via `src/lib/rate-limit.ts`.
 
 SSE (Server-Sent Events) for real-time notifications — utilities in `src/lib/sse-*.ts` and `better-sse`.
 
-### Database Schema (53 Models)
+### Database Schema (62 Models)
 
 **Core**:
 - **User** — Volunteer profiles with emergency contacts, role (`VOLUNTEER`/`ADMIN`), volunteer grade
@@ -244,6 +244,9 @@ SSE (Server-Sent Events) for real-time notifications — utilities in `src/lib/s
 
 **Surveys**:
 - **Survey** / **SurveyAssignment** / **SurveyToken** / **SurveyResponse** — Full survey system with triggers
+
+**Everybody Eats, Served**:
+- **YearInReviewVideo** / **YearInReviewBatch** - One rendered video per person per year, and the batches managers make them in from `/admin/year-in-review`. A single in-process loop renders one video at a time, held to some of the server's cores and at low CPU priority; a video someone asks for always goes before batch work (`src/lib/year-in-review-render.server.ts`, rules in `src/lib/year-in-review-batch.ts`)
 
 **Key Enums**: `Role`, `DayReportType`, `SignupStatus`, `VolunteerGrade`, `NotificationType`, `AchievementCategory`, `FriendshipStatus`, `Frequency`, `CriteriaLogic`, `ResourceType`, `ResourceCategory`, `SurveyTriggerType`
 
@@ -416,4 +419,4 @@ See `web/docs/` for comprehensive guides:
 - **[Profile Images](web/docs/profile-images.md)** — Image upload and storage
 - **[Resource Hub](web/docs/resource-hub.md)** — Resource system documentation
 - **[Van Mileage Log](web/docs/van-mileage-log.md)** — Van trip logging, QR stickers, driver approval, exceptions
-- **[Everybody Eats, Served video](web/docs/year-in-review-video.md)** - Remotion "Wrapped" video per volunteer, Instagram-sized: admin switch, web page, mobile WebView, MP4 rendered server-side in the web container
+- **[Everybody Eats, Served video](web/docs/year-in-review-video.md)** - Remotion "Wrapped" video per volunteer, Instagram-sized: admin page (release, batched rendering, everyone's video), web page, mobile WebView, MP4 rendered server-side in the web container

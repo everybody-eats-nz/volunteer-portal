@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { nowInNZT } from "@/lib/timezone";
 import {
+  readRenderSettings,
+  type RenderSettings,
+} from "@/lib/year-in-review-batch";
+import {
   DEFAULT_TWIN_WEIGHTING,
   TWIN_PARTS,
   type TwinWeighting,
@@ -20,6 +24,7 @@ const KEYS = {
   enabled: "YEAR_IN_REVIEW_ENABLED",
   year: "YEAR_IN_REVIEW_YEAR",
   twinWeighting: "YEAR_IN_REVIEW_TWIN_WEIGHTING",
+  render: "YEAR_IN_REVIEW_RENDER",
 } as const;
 
 export type YearInReviewSettings = {
@@ -50,7 +55,7 @@ export async function getYearInReviewSettings(): Promise<YearInReviewSettings> {
 
 export async function saveYearInReviewSettings(
   settings: YearInReviewSettings,
-  adminId: string
+  adminId: string,
 ): Promise<void> {
   const rows = [
     {
@@ -68,10 +73,14 @@ export async function saveYearInReviewSettings(
     rows.map((row) =>
       prisma.siteSetting.upsert({
         where: { key: row.key },
-        create: { ...row, category: YEAR_IN_REVIEW_CATEGORY, updatedBy: adminId },
+        create: {
+          ...row,
+          category: YEAR_IN_REVIEW_CATEGORY,
+          updatedBy: adminId,
+        },
         update: { value: row.value, updatedBy: adminId },
-      })
-    )
+      }),
+    ),
   );
 }
 
@@ -132,7 +141,7 @@ export async function getTwinWeighting(): Promise<TwinWeighting> {
  */
 export async function saveTwinWeighting(
   weighting: TwinWeighting,
-  adminId: string
+  adminId: string,
 ): Promise<void> {
   const checked = validTwinWeighting(weighting);
   if (!checked) throw new Error("Twin weighting out of range");
@@ -147,6 +156,40 @@ export async function saveTwinWeighting(
     create: { ...row, category: YEAR_IN_REVIEW_CATEGORY, updatedBy: adminId },
     update: { value: row.value, updatedBy: adminId },
   });
+}
+
+/**
+ * How batches render: whether they're paused, and how much of the server
+ * each video may use. Read by the render loop before every batch video, so a
+ * change takes effect from the next one.
+ */
+export async function getRenderSettings(): Promise<RenderSettings> {
+  const row = await prisma.siteSetting.findUnique({
+    where: { key: KEYS.render },
+    select: { value: true },
+  });
+  return readRenderSettings(row?.value);
+}
+
+export async function saveRenderSettings(
+  change: Partial<RenderSettings>,
+  adminId: string,
+): Promise<RenderSettings> {
+  const next = readRenderSettings(
+    JSON.stringify({ ...(await getRenderSettings()), ...change }),
+  );
+  const row = {
+    key: KEYS.render,
+    value: JSON.stringify(next),
+    description:
+      "Whether Everybody Eats, Served batches are paused, and their pace",
+  };
+  await prisma.siteSetting.upsert({
+    where: { key: row.key },
+    create: { ...row, category: YEAR_IN_REVIEW_CATEGORY, updatedBy: adminId },
+    update: { value: row.value, updatedBy: adminId },
+  });
+  return next;
 }
 
 /**
@@ -169,7 +212,7 @@ export function canManageYearInReview(viewer: YearInReviewViewer): boolean {
  */
 export function canViewYearInReview(
   settings: YearInReviewSettings,
-  viewer: YearInReviewViewer
+  viewer: YearInReviewViewer,
 ): boolean {
   return settings.enabled || canManageYearInReview(viewer);
 }

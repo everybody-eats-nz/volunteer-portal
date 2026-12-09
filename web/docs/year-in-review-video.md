@@ -9,7 +9,8 @@ non-profits.
 
 | Where | What |
 |-------|------|
-| `/admin/year-in-review` | Managers switch it on for everyone, pick the year, and watch or download anyone's video |
+| `/admin/year-in-review` | Managers release it to everyone, pick the year, make the videos in batches, and see where everyone's video stands |
+| `/admin/year-in-review/[userId]` | One person's video: watch it, download it, make it again, and see why they got their twin |
 | `/dashboard` | A banner once it's on, for anyone with a completed shift that year |
 | `/year-in-review` | The volunteer's video: player, then "Get the video" renders the MP4 on the server for Download / Share |
 | Mobile home tab | A card that opens `app/year-in-review.tsx`, a WebView onto `/embed/year-in-review` |
@@ -21,17 +22,90 @@ that year gets a video.
 palette entries, can watch anyone's video, and can open theirs before it's
 switched on.
 
-**One person:** search anyone on the admin page to watch their video, get
-the MP4, or make it again. "Make it again" (`?force=1` on
-`POST /api/year-in-review/video`, managers only) re-renders just that person
-without waiting on the cache or a batch, which is how to see a change to the
-video on a real volunteer's year.
+### The admin page
 
-**Batches:** the admin page can queue everyone's video for the year ahead of
-time: "Generate missing" skips people with a finished video, "Regenerate all"
-renders everyone again (e.g. after bumping `VIDEO_DESIGN`). It uses the same
-one-at-a-time render queue (`startBatch`, `/api/admin/year-in-review/batch`),
-leaves people already queued or rendering alone, and the page polls progress.
+Three parts, in the order a manager needs them (`components/admin/year-in-review/`):
+
+1. **Release** (`release-panel.tsx`): one sentence on whether the year is out,
+   the year picker, and "Release 2026" / "Take it down" behind a confirmation.
+   It says how many videos are already made, since anyone else's is made when
+   they first open it.
+2. **Making the videos** (`rendering-panel.tsx`): what's rendering now, then
+   either the form to start a batch or the batch under way with Pause and
+   Stop; the batch pace; how much storage the videos take; earlier batches.
+3. **Everyone's video** (`people-panel.tsx`): a bar of the year's videos by
+   state (ready, made before the latest design, being made, waiting, failed,
+   not made) whose legend filters the list, a search, and a paged table. The
+   filter lives in the URL (`?state=&q=&page=`). Each row opens the person's
+   page.
+
+The page polls `GET /api/admin/year-in-review/overview` (every 4 seconds
+while anything is rendering or waiting, every 30 otherwise) and
+`GET /api/admin/year-in-review/people` for the list.
+
+**One person:** `/admin/year-in-review/[userId]?year=` plays their video and
+has the MP4 and "Make it again" (`?force=1` on
+`POST /api/year-in-review/video`, managers only), which re-renders just that
+person without waiting on the cache or a batch. That's how to see a change to
+the video on a real volunteer's year.
+
+### Batches
+
+Rendering is the heaviest thing the server does: the shader backgrounds draw
+on the CPU (SwiftShader), and that keeps every core a render can reach busy
+however few frames it draws at once. So videos are made ahead of time in
+batches a manager sizes, and every render is capped.
+
+- **Starting one** (`POST /api/admin/year-in-review/batch { year, scope, size }`):
+  pick who (`MISSING`: never made or failed; `OUTDATED`: made before the
+  current `VIDEO_DESIGN`; `ALL`) and how many. One batch runs at a time
+  (`409` if one is open). The page estimates the time and storage from recent
+  videos.
+- **Nothing is queued up front.** A batch is a `YearInReviewBatch` row; the
+  render loop takes one person into it at a time, most shifts first
+  (`takeNextBatchVideo`, `batchCandidates`). So stopping a batch leaves
+  nothing behind, each video uses that moment's numbers, and a batch never
+  takes the same person twice or retries a failure on a loop.
+- **Pause / Resume** (`PUT /api/admin/year-in-review/render { paused }`):
+  pausing stops the batch video under way at once and puts it back in the
+  queue. Videos people ask for still render while batches are paused.
+- **Stop** (`DELETE /api/admin/year-in-review/batch`): closes the batch. The
+  video it was on is let go and finishes without being counted.
+- **People come first.** A video someone asks for always renders before any
+  batch video. If a batch video is under way and less than half done, it is
+  interrupted and put back; past half, it's left to finish.
+- **Pace** (`PUT /api/admin/year-in-review/render { pace }`): how many of the
+  server's cores a batch video renders on. Gentle is one, steady is half,
+  fast is all but one, so the site always keeps a core to itself. Videos
+  people ask for render at fast. Chrome is started through a small launcher
+  script (`browserLauncher`) that holds it to those cores with `taskset` and
+  runs it at the lowest CPU priority with `nice -n 19`; Chrome's GPU and
+  renderer processes inherit both. Core pinning needs Linux: on a Mac the
+  launcher only lowers the priority, and the page says the pace changes
+  little there. A container CPU quota or cpuset is respected
+  (`getRenderCapacity`).
+- **Restarts:** `src/instrumentation.ts` calls `resumeRendersAfterRestart` a
+  minute after the server boots (production only), so a deploy mid-batch
+  carries on by itself. A render under way touches its row every 30 seconds;
+  one that hasn't been touched for 2 minutes was cut off and goes back in
+  the queue.
+- **One process:** the loop, Pause and making way for a requested video all
+  live in the web process, which runs as a single container. Two processes
+  overlapping (a deploy and the container it replaces) are safe: a job is
+  claimed with a database compare-and-set, and a render whose heartbeat is
+  fresh is never taken by another process. Running several replicas for
+  good would still need Pause and the interrupt moved out of memory.
+
+The rules (who a batch takes next, when it's finished, cores per pace, the
+estimates) are pure functions in `lib/year-in-review-batch.ts`, unit tested
+in `year-in-review-batch.test.ts`.
+
+**Size of the job:** a video takes about 6 minutes on 4 cores and comes out
+at about 41 MB (`YearInReviewVideo.sizeBytes` records each one). A year of
+1,600 volunteers is therefore roughly 65 GB of storage and a week of
+rendering at full speed, longer at a gentler pace. Supabase's default upload
+limit is 50 MB per file: keep the video under it (see the `crf` note in
+`renderVideo`) or raise the limit in the project's storage settings.
 
 ### Rendering on the server
 
@@ -39,8 +113,9 @@ leaves people already queued or rendering alone, and the page polls progress.
 `POST /api/year-in-review/video`, which queues a `YearInReviewVideo` job and
 answers straight away; the page polls `GET` for progress. A single loop inside
 the web container renders queued jobs one at a time with `@remotion/renderer`
-and Chrome Headless Shell, using half the CPUs so the site stays responsive.
-Requests never wait on a render: Cloudflare cuts requests off at 100 seconds.
+and Chrome Headless Shell, held to some of the server's cores and at low CPU
+priority so the site stays responsive (see Batches above). Requests never
+wait on a render: Cloudflare cuts requests off at 100 seconds.
 
 - **Caching:** a finished video is reused until the person's stats change. A
   year in progress moves daily (the Everybody Eats totals), so a video under
@@ -48,7 +123,9 @@ Requests never wait on a render: Cloudflare cuts requests off at 100 seconds.
   After changing how the video looks or sounds, bump `VIDEO_DESIGN` in
   `lib/year-in-review-render.server.ts` so finished videos render again.
 - **Restarts:** a render cut off mid-way (deploy, crash) is picked up again
-  once it's 15 minutes stale, the next time anyone asks or polls.
+  once its row has gone 2 minutes without the renderer's heartbeat: shortly
+  after the server boots in production, otherwise the next time anyone asks
+  or polls.
 - **Storage:** a private Supabase bucket, `year-in-review` (created on first
   upload). Files are served only through `/api/year-in-review/video/file`, to
   the owner or a manager. Without Supabase (local dev, CI) they go to
@@ -65,7 +142,8 @@ Requests never wait on a render: Cloudflare cuts requests off at 100 seconds.
   run `npm run video:bundle` once before asking for a video.
 - **Resources:** a render holds Chrome (~0.5-1 GB RAM) for a few minutes:
   about 6 on 4 cores, since the shader backgrounds draw on the CPU.
-  Videos render on demand, or in a batch from the admin page; never all at once when the switch is turned on.
+  Videos render on demand, or in a batch from the admin page; never all at
+  once when the year is released.
 
 ### In the app
 
@@ -372,10 +450,15 @@ scenes come and go per volunteer. `BPM` in the sounds script and in
 | `src/remotion/year-in-review/scenes/` | One component per scene |
 | `scripts/year-in-review-props.ts` | CLI behind `video:props` |
 | `src/lib/year-in-review-settings.ts` | On/off switch and year (site settings, category `YEAR_IN_REVIEW`) |
-| `src/lib/year-in-review-render.server.ts` | Render queue: request, claim, render, store |
+| `src/lib/year-in-review-render.server.ts` | Render queue: request, claim, render, store; batches, pause, the core and priority cap |
+| `src/lib/year-in-review-batch.ts` | Pure batch rules: who's next, cores per pace, estimates (unit tested) |
+| `src/lib/year-in-review-admin.server.ts` | What the admin page shows: overview, people list, one person |
+| `src/instrumentation.ts` | Picks rendering back up after a restart |
 | `src/lib/year-in-review-video-storage.server.ts` | Private bucket (or local disk) for the MP4s |
 | `src/app/api/year-in-review/video/` | Request / poll, and the file itself |
 | `src/components/year-in-review/` | Player, share panel and its polling hook, dashboard banner |
-| `src/app/admin/year-in-review/` | Admin page |
+| `src/app/admin/year-in-review/` | Admin page, and `[userId]/` for one person |
+| `src/components/admin/year-in-review/` | Release, rendering and people panels; the person page |
+| `src/app/api/admin/year-in-review/` | Settings, `overview`, `people`, `batch`, `render`, twin routes |
 | `scripts/year-in-review-sounds.ts` | Synthesises the music bed and sound effects (`npm run video:sounds`) |
 | `remotion.config.ts` | Entry point, Studio port, codecs |
