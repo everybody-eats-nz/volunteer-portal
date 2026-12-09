@@ -142,8 +142,14 @@ export function useGl<T>(
     if (value !== null) state.current = { gl, value };
     return () => {
       state.current = null;
-      // Hand the context back: browsers keep only a handful alive.
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      // Hand the context back: browsers keep only a handful alive. Only once
+      // the canvas has left the page, though. React can clean up and set up
+      // again on the same canvas (Strict Mode in development, a hidden
+      // <Activity> shown again), and a lost context never draws again.
+      queueMicrotask(() => {
+        if (element.isConnected) return;
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+      });
     };
   }, [setUp, surface]);
 
