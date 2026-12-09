@@ -9,12 +9,16 @@ import {
   nzDayRange,
   nzYearRange,
   rankByCount,
+  rankByParts,
   rankFriendsByNights,
   rankTwins,
   summariseShifts,
   topPercent,
+  TWIN_WEIGHTS,
+  twinParts,
   twinScore,
   twinSimilarity,
+  twinWeightShares,
   type VolunteerYearShape,
   volunteerYears,
 } from "@/lib/year-in-review";
@@ -294,6 +298,125 @@ describe("twinSimilarity", () => {
     const some = year("c", 12, "Kitchen Prep", 4);
     expect(twinScore(one, few).inBand).toBe(true);
     expect(twinScore(one, some).inBand).toBe(false);
+  });
+});
+
+describe("twinWeightShares", () => {
+  it("reads the four weights as shares of their total", () => {
+    const shares = twinWeightShares({
+      roles: 1,
+      weekdays: 1,
+      months: 1,
+      volume: 1,
+    });
+    expect(shares.roles).toBeCloseTo(0.25);
+    expect(Object.values(shares).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+  });
+
+  it("keeps the video's own weighting when nothing counts", () => {
+    expect(
+      twinWeightShares({ roles: 0, weekdays: 0, months: 0, volume: -1 }),
+    ).toEqual({ ...TWIN_WEIGHTS });
+  });
+});
+
+describe("a tuned weighting", () => {
+  const me = year("me", 90, "Dishwasher", 2);
+  // The same habits as a volunteer who came in half as often.
+  const sameSize = year("same-size", 94, "Dishwasher", 2, 5);
+  const quieter = year("quieter", 50, "Dishwasher", 2, 5);
+
+  it("picks the closest year in size when size is all that counts", () => {
+    const sizeOnly = {
+      weights: { roles: 0, weekdays: 0, months: 0, volume: 1 },
+      floor: 0.6,
+    };
+    expect(rankTwins(me, [quieter, sameSize], sizeOnly)[0].twin.userId).toBe(
+      "same-size",
+    );
+  });
+
+  it("moves where the band ends", () => {
+    const parts = twinParts(me, quieter);
+    expect(
+      rankByParts(me.shifts, [{ ...quieter, parts }], {
+        weights: TWIN_WEIGHTS,
+        floor: parts.volume + 0.01,
+      })[0].score.inBand,
+    ).toBe(false);
+    expect(
+      rankByParts(me.shifts, [{ ...quieter, parts }], {
+        weights: TWIN_WEIGHTS,
+        floor: parts.volume - 0.01,
+      })[0].score.inBand,
+    ).toBe(true);
+  });
+
+  it("scores the same parts whatever the weighting", () => {
+    const loose = { roles: 0.1, weekdays: 0.1, months: 0.1, volume: 0.7 };
+    const a = twinScore(me, quieter);
+    const b = twinScore(me, quieter, { weights: loose, floor: 0.6 });
+    expect(b.roles).toBe(a.roles);
+    expect(b.volume).toBe(a.volume);
+    expect(b.total).not.toBeCloseTo(a.total);
+  });
+});
+
+describe("ranking from the scores the admin page is sent", () => {
+  // The page re-ranks the pool itself from part scores rounded to six
+  // decimal places (`round` in year-in-review.server.ts). Ranking those
+  // has to land where ranking the full-precision parts does, or the page
+  // would name a twin the video doesn't use.
+  const round = (value: number) => Math.round(value * 1e6) / 1e6;
+
+  const pool = Array.from({ length: 60 }, (_, i) =>
+    year(`v${i}`, 1 + ((i * 7) % 40), i % 2 ? "Dishwasher" : "Kitchen Prep", i % 7, i % 12),
+  );
+  const me = year("me", 23, "Dishwasher", 2, 5);
+
+  it("lands on the same order as the full-precision parts", () => {
+    const full = rankTwins(me, pool);
+    const sent = rankByParts(
+      me.shifts,
+      full.map((r) => ({
+        userId: r.twin.userId,
+        shifts: r.twin.shifts,
+        parts: {
+          roles: round(r.score.roles),
+          weekdays: round(r.score.weekdays),
+          months: round(r.score.months),
+          volume: round(r.score.volume),
+        },
+      })),
+    );
+    expect(sent.map((r) => r.userId)).toEqual(
+      full.map((r) => r.twin.userId),
+    );
+  });
+
+  it("keeps the same order under a weighting the admin is trying", () => {
+    const tuned = {
+      weights: { roles: 0.05, weekdays: 0.6, months: 0.3, volume: 0.05 },
+      floor: 0.4,
+    };
+    const full = rankTwins(me, pool, tuned);
+    const sent = rankByParts(
+      me.shifts,
+      full.map((r) => ({
+        userId: r.twin.userId,
+        shifts: r.twin.shifts,
+        parts: {
+          roles: round(r.score.roles),
+          weekdays: round(r.score.weekdays),
+          months: round(r.score.months),
+          volume: round(r.score.volume),
+        },
+      })),
+      tuned,
+    );
+    expect(sent.map((r) => r.userId)).toEqual(
+      full.map((r) => r.twin.userId),
+    );
   });
 });
 

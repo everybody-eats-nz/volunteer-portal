@@ -3,11 +3,11 @@ import { checkAndUnlockAchievements } from "@/lib/achievements";
 import { FOOD_SAVED_KG_PER_MEAL } from "@/lib/impact-stats";
 import { SERVICE_NIGHTS_ONLY, peopleServed } from "@/lib/day-reports";
 import { toNZT } from "@/lib/timezone";
+import { getTwinWeighting } from "@/lib/year-in-review-settings";
 import {
+  DEFAULT_TWIN_WEIGHTING,
   describeRegulars,
   rankTwins,
-  TWIN_VOLUME_FLOOR,
-  TWIN_WEIGHTS,
   initialsOf,
   greetingName,
   nightKey,
@@ -19,6 +19,7 @@ import {
   type CompletedShift,
   type RankedTwin,
   type TwinScore,
+  type TwinWeighting,
   type SharedShift,
   type VolunteerYear,
   type YearShapeRow,
@@ -359,10 +360,16 @@ async function getTwin(
   range: { start: Date; end: Date },
   now: Date,
 ): Promise<YearInReviewProps["twin"]> {
-  const pool = await twinPool(userId, shifts, home, range, now);
+  // Read per video rather than once per batch: it's a single indexed row
+  // against a render that takes a minute or two, and a weighting saved
+  // part-way through a batch should apply to the rest of it.
+  const [pool, weighting] = await Promise.all([
+    twinPool(userId, shifts, home, range, now),
+    getTwinWeighting(),
+  ]);
   if (!pool) return null;
 
-  const twin = rankTwins(pool.me, pool.candidates)[0]?.twin;
+  const twin = rankTwins(pool.me, pool.candidates, weighting)[0]?.twin;
   if (!twin?.home) return null;
   return describeTwin(twin, range);
 }
@@ -453,17 +460,29 @@ async function describeTwin(
   };
 }
 
-/** How many candidates the admin twin view lists. */
-const TWIN_RANKING_SIZE = 12;
-
-/** One volunteer in the twin ranking, with why they scored what they did. */
-export type TwinCandidateView = {
-  userId: string;
+/** One volunteer's year as the twin view shows it, counts and all. */
+export type TwinYearView = {
   name: string;
   place: string | null;
+  /** The shift type they worked most, and the weekday they came in most. */
   role: string;
   weekday: number;
   shifts: number;
+  /** Shifts per shift type, most-worked first. */
+  roles: { name: string; count: number }[];
+  /** Shifts per weekday, Sunday first, and per month, January first. */
+  weekdays: number[];
+  months: number[];
+};
+
+/** One volunteer in the twin ranking, with why they scored what they did. */
+export type TwinCandidateView = TwinYearView & {
+  userId: string;
+  /**
+   * Each part of the match and the weighted total, under the weighting
+   * videos are made with. The parts don't move with the weighting, so the
+   * page can re-rank everyone itself from these.
+   */
   score: TwinScore;
   /** True for the one the video uses. */
   picked: boolean;
@@ -471,24 +490,55 @@ export type TwinCandidateView = {
 
 /**
  * The twin ranking behind one person's video, for admins tuning the match.
- * Null when they have no video or no home restaurant, so no twin scene.
+ *
+ * Every eligible candidate is here, not just the ones on screen: a weight
+ * an admin pulls can promote someone from well down the list, so the page
+ * can only re-rank honestly if it holds the whole pool. The counts behind
+ * each one ride along for the same reason, since any row can be expanded
+ * once it climbs into view. The pool is everyone at another restaurant
+ * with a completed shift that year, around 1,100 across the country in
+ * 2026, which gzips to about 58 KB; at 3,000 it would be about 156 KB. If
+ * that ever becomes too much for one request, send the parts alone and
+ * fetch a candidate's counts when their row is opened.
  */
 export type TwinRanking = {
-  me: {
-    name: string;
-    place: string;
-    role: string;
-    weekday: number;
-    shifts: number;
-  };
-  weights: typeof TWIN_WEIGHTS;
+  me: TwinYearView & { place: string };
+  /** The weighting videos are being made with, and the one it started as. */
+  weights: TwinWeighting["weights"];
   floor: number;
+  defaults: TwinWeighting;
   /** Everyone eligible, and how many of them were a comparable size. */
   considered: number;
   inBand: number;
-  /** The best `TWIN_RANKING_SIZE`, the picked twin first. */
+  /** Everyone eligible, the picked twin first. */
   candidates: TwinCandidateView[];
 } | null;
+
+/**
+ * Scores go out at six decimal places. The page re-ranks the pool itself
+ * from these, and `rankByParts` settles a tie on the weighted total rounded
+ * to the same six places, so this is the precision at which the page's
+ * ranking matches the one the video is made from. More decimals only make
+ * the response bigger: measured gzipped over a 1,100-volunteer pool, four
+ * places cost 51 KB, six 58 KB and nine 67 KB.
+ */
+const round = (value: number) => Math.round(value * 1e6) / 1e6;
+
+const roleCounts = (roles: Map<string, number>) =>
+  [...roles]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+const yearView = (year: VolunteerYear, name: string): TwinYearView => ({
+  name,
+  place: year.home,
+  role: year.topRole,
+  weekday: year.favouriteWeekday,
+  shifts: year.shifts,
+  roles: roleCounts(year.roles),
+  weekdays: year.weekdays,
+  months: year.months,
+});
 
 /**
  * Why a volunteer got the twin they did: every candidate's score broken into
@@ -501,7 +551,7 @@ export async function getTwinRanking(
   now: Date = new Date(),
 ): Promise<TwinRanking> {
   const range = nzYearRange(year);
-  const [user, signups] = await Promise.all([
+  const [user, signups, weighting] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { firstName: true, lastName: true, name: true },
@@ -510,6 +560,7 @@ export async function getTwinRanking(
       where: { userId, ...completedInYear(range, now) },
       select: COMPLETED_SHIFT_SELECT,
     }),
+    getTwinWeighting(),
   ]);
   if (!user || signups.length === 0) return null;
 
@@ -518,10 +569,9 @@ export async function getTwinRanking(
   const pool = await twinPool(userId, shifts, home, range, now);
   if (!pool || !home) return null;
 
-  const ranked = rankTwins(pool.me, pool.candidates);
-  const shown = ranked.slice(0, TWIN_RANKING_SIZE);
+  const ranked = rankTwins(pool.me, pool.candidates, weighting);
   const names = await prisma.user.findMany({
-    where: { id: { in: shown.map((r) => r.twin.userId) } },
+    where: { id: { in: ranked.map((r) => r.twin.userId) } },
     select: {
       id: true,
       firstName: true,
@@ -538,25 +588,23 @@ export async function getTwinRanking(
   );
 
   return {
-    me: {
-      name: nameOfUser(user),
-      place: home,
-      role: pool.me.topRole,
-      weekday: pool.me.favouriteWeekday,
-      shifts: pool.me.shifts,
-    },
-    weights: TWIN_WEIGHTS,
-    floor: TWIN_VOLUME_FLOOR,
+    me: { ...yearView(pool.me, nameOfUser(user)), place: home },
+    weights: weighting.weights,
+    floor: weighting.floor,
+    defaults: DEFAULT_TWIN_WEIGHTING,
     considered: ranked.length,
     inBand: ranked.filter((r) => r.score.inBand).length,
-    candidates: shown.map((r: RankedTwin<VolunteerYear>, i) => ({
+    candidates: ranked.map((r: RankedTwin<VolunteerYear>, i) => ({
+      ...yearView(r.twin, nameOf.get(r.twin.userId) ?? "Unknown"),
       userId: r.twin.userId,
-      name: nameOf.get(r.twin.userId) ?? "Unknown",
-      place: r.twin.home,
-      role: r.twin.topRole,
-      weekday: r.twin.favouriteWeekday,
-      shifts: r.twin.shifts,
-      score: r.score,
+      score: {
+        roles: round(r.score.roles),
+        weekdays: round(r.score.weekdays),
+        months: round(r.score.months),
+        volume: round(r.score.volume),
+        total: round(r.score.total),
+        inBand: r.score.inBand,
+      },
       picked: i === 0 && r.twin.home !== null,
     })),
   };

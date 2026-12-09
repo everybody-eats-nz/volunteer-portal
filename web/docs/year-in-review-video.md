@@ -119,10 +119,11 @@ private friends count too.
 After Spotify Wrapped 2026's Audio Twin. The twin always comes from a
 different home restaurant (most shifts that year) than the volunteer's
 own, anywhere in the country. The twin is whoever's year was most alike
-(`twinScore` in `lib/year-in-review.ts`): 35% the mix of shift types, 25%
-the nights of the week, 10% the busy months, 30% how big a year each put in.
-Habits are shares rather than totals, so a quiet year and a busy one with
-the same rhythm still match on rhythm.
+(`twinScore` in `lib/year-in-review.ts`). It starts at 35% the mix of shift
+types, 25% the nights of the week, 10% the busy months and 30% how big a
+year each put in (`TWIN_WEIGHTS`), and admins can change all four. Habits
+are shares rather than totals, so a quiet year and a busy one with the same
+rhythm still match on rhythm.
 
 Size is also a gate, not only a weight. A single shift lines up perfectly
 with a regular's top role, night and month, so it scores 1 on every habit
@@ -134,9 +135,24 @@ Volunteers with no one in their band still get the closest match going, so
 the scene never empties. Exact ties go to the lower user id, so a video
 never changes twin without the data changing.
 
-Admins can see the whole ranking, scores broken into their parts, under
-"Why this twin" on the admin page (`GET /api/admin/year-in-review/[userId]/twin`),
-which reads it from the same `rankTwins` the video uses.
+Admins can see the whole ranking under "Why this twin" on the admin page
+(`GET /api/admin/year-in-review/[userId]/twin`), which reads it from the
+same `rankTwins` the video uses. Every part is shown as a score out of 100%
+with the count behind it, against the volunteer's own year on the first
+row, and a row expands into the counts on both sides: shifts by type, by
+night of the week and by month. That is usually what explains a part
+scoring lower than the one-line summary suggests, since each part compares
+the whole spread, not just the top one.
+
+The same page tunes the match. The four weights and the size floor are
+sliders; the page re-ranks the whole pool itself as they move, because the
+parts don't change with the weighting, and says when the twin would change.
+"Use this for every video" saves it as a site setting
+(`YEAR_IN_REVIEW_TWIN_WEIGHTING`, read by `getTwinWeighting`) that every
+video made from then on uses; videos already rendered keep the twin they
+were made with until they're generated again. Anything missing or out of
+range in that setting falls back to `DEFAULT_TWIN_WEIGHTING`, so a bad row
+can never stop a video being made.
 
 The scene is titled "Your volunteer twin", over two overlapping circles
 that glide in and bump together on the beat: the volunteer's own photo
