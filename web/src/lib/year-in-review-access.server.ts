@@ -61,6 +61,20 @@ export async function resolveVideoRequest(
   return { userId, year: settings.year, isManager };
 }
 
+/**
+ * The signed-in manager behind an admin Everybody Eats, Served request, or
+ * the 403 to send back.
+ */
+export async function requireYearInReviewManager(): Promise<
+  { id: string } | NextResponse
+> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user || !canManageYearInReview(session.user)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  }
+  return { id: session.user.id };
+}
+
 /** Where the finished MP4 is served from, for this person and year. */
 export function videoFileUrl(userId: string, year: number, hash: string) {
   const params = new URLSearchParams({
