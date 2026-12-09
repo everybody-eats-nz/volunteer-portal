@@ -1,3 +1,9 @@
+## [0.216.0] - 2026-12-09
+
+### Changes
+- fix(year-in-review): twin a regular with a regular, and say tīma ([#1472](https://github.com/everybody-eats-nz/volunteer-portal/pull/1472)) by @malinmalliyawadu
+
+
 ## [0.215.0] - 2026-12-08
 
 ### Changes
