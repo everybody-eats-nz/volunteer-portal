@@ -360,6 +360,9 @@ async function getTwin(
   range: { start: Date; end: Date },
   now: Date,
 ): Promise<YearInReviewProps["twin"]> {
+  // Read per video rather than once per batch: it's a single indexed row
+  // against a render that takes a minute or two, and a weighting saved
+  // part-way through a batch should apply to the rest of it.
   const [pool, weighting] = await Promise.all([
     twinPool(userId, shifts, home, range, now),
     getTwinWeighting(),
@@ -487,9 +490,16 @@ export type TwinCandidateView = TwinYearView & {
 
 /**
  * The twin ranking behind one person's video, for admins tuning the match.
- * Every candidate is here with their parts worked out, so the page can
- * re-rank them under a weighting an admin is trying without asking again.
- * Null when they have no video or no home restaurant, so no twin scene.
+ *
+ * Every eligible candidate is here, not just the ones on screen: a weight
+ * an admin pulls can promote someone from well down the list, so the page
+ * can only re-rank honestly if it holds the whole pool. The counts behind
+ * each one ride along for the same reason, since any row can be expanded
+ * once it climbs into view. The pool is everyone at another restaurant
+ * with a completed shift that year, around 1,100 across the country in
+ * 2026, which gzips to about 58 KB; at 3,000 it would be about 156 KB. If
+ * that ever becomes too much for one request, send the parts alone and
+ * fetch a candidate's counts when their row is opened.
  */
 export type TwinRanking = {
   me: TwinYearView & { place: string };
@@ -504,8 +514,15 @@ export type TwinRanking = {
   candidates: TwinCandidateView[];
 } | null;
 
-/** Scores carry more precision than anyone needs; this keeps the page small. */
-const round = (value: number) => Math.round(value * 1e4) / 1e4;
+/**
+ * Scores go out at six decimal places. The page re-ranks the pool itself
+ * from these, and `rankByParts` settles a tie on the weighted total rounded
+ * to the same six places, so this is the precision at which the page's
+ * ranking matches the one the video is made from. More decimals only make
+ * the response bigger: measured gzipped over a 1,100-volunteer pool, four
+ * places cost 51 KB, six 58 KB and nine 67 KB.
+ */
+const round = (value: number) => Math.round(value * 1e6) / 1e6;
 
 const roleCounts = (roles: Map<string, number>) =>
   [...roles]

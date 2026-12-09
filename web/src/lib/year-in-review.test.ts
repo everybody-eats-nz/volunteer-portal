@@ -362,6 +362,64 @@ describe("a tuned weighting", () => {
   });
 });
 
+describe("ranking from the scores the admin page is sent", () => {
+  // The page re-ranks the pool itself from part scores rounded to six
+  // decimal places (`round` in year-in-review.server.ts). Ranking those
+  // has to land where ranking the full-precision parts does, or the page
+  // would name a twin the video doesn't use.
+  const round = (value: number) => Math.round(value * 1e6) / 1e6;
+
+  const pool = Array.from({ length: 60 }, (_, i) =>
+    year(`v${i}`, 1 + ((i * 7) % 40), i % 2 ? "Dishwasher" : "Kitchen Prep", i % 7, i % 12),
+  );
+  const me = year("me", 23, "Dishwasher", 2, 5);
+
+  it("lands on the same order as the full-precision parts", () => {
+    const full = rankTwins(me, pool);
+    const sent = rankByParts(
+      me.shifts,
+      full.map((r) => ({
+        userId: r.twin.userId,
+        shifts: r.twin.shifts,
+        parts: {
+          roles: round(r.score.roles),
+          weekdays: round(r.score.weekdays),
+          months: round(r.score.months),
+          volume: round(r.score.volume),
+        },
+      })),
+    );
+    expect(sent.map((r) => r.userId)).toEqual(
+      full.map((r) => r.twin.userId),
+    );
+  });
+
+  it("keeps the same order under a weighting the admin is trying", () => {
+    const tuned = {
+      weights: { roles: 0.05, weekdays: 0.6, months: 0.3, volume: 0.05 },
+      floor: 0.4,
+    };
+    const full = rankTwins(me, pool, tuned);
+    const sent = rankByParts(
+      me.shifts,
+      full.map((r) => ({
+        userId: r.twin.userId,
+        shifts: r.twin.shifts,
+        parts: {
+          roles: round(r.score.roles),
+          weekdays: round(r.score.weekdays),
+          months: round(r.score.months),
+          volume: round(r.score.volume),
+        },
+      })),
+      tuned,
+    );
+    expect(sent.map((r) => r.userId)).toEqual(
+      full.map((r) => r.twin.userId),
+    );
+  });
+});
+
 describe("findTwin", () => {
   const me = year("me", 10, "Kitchen Prep", 4);
 

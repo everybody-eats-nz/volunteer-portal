@@ -219,7 +219,12 @@ function Tuner({
   const top = ranked[0];
   const inBand = ranked.filter((r) => r.score.inBand).length;
   const pickedNow = ranking.candidates.find((c) => c.picked);
-  const wouldChange = top && pickedNow && top.userId !== pickedNow.userId;
+  // Only ever a claim about a weighting an admin is trying. Left to the
+  // saved weighting this ranking is the video's own, so a disagreement
+  // there could only come from the last decimal place of a score, and
+  // saying the pick would change would be noise rather than news.
+  const wouldChange =
+    dirty && top && pickedNow && top.userId !== pickedNow.userId;
 
   const save = async () => {
     setSaving(true);
@@ -421,7 +426,7 @@ function Tuner({
                   <TableRow
                     className={cn(
                       expanded && "border-b-0",
-                      candidate.picked || i === 0
+                      candidate.picked || (wouldChange && i === 0)
                         ? "bg-primary/10 hover:bg-primary/10"
                         : !candidate.score.inBand && "text-muted-foreground",
                     )}
@@ -432,7 +437,7 @@ function Tuner({
                         {candidate.picked && (
                           <Badge variant="success">In the video</Badge>
                         )}
-                        {i === 0 && !candidate.picked && (
+                        {wouldChange && i === 0 && (
                           <Badge variant="outline">Would be picked</Badge>
                         )}
                       </span>

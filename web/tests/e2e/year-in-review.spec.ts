@@ -39,6 +39,12 @@ test.describe("Everybody Eats, Served", () => {
   );
   let originalSettings: Settings | null = null;
 
+  /** A weighting unlike the default, to prove a saved one is read back. */
+  const tuned = {
+    weights: { roles: 0.1, weekdays: 0.2, months: 0.3, volume: 0.4 },
+    floor: 0.5,
+  };
+
   async function saveSettings(page: Page, settings: Settings) {
     const response = await page.request.put("/api/admin/year-in-review", {
       data: settings,
@@ -211,6 +217,69 @@ test.describe("Everybody Eats, Served", () => {
       `/api/admin/year-in-review/${volunteer.id}/twin?year=${year}`,
     );
     expect(response.status()).toBe(403);
+  });
+
+  // The weighting is site-wide, so this puts back whatever it found.
+  test("only admins can change what the twin is scored on", async ({
+    page,
+    browser,
+  }) => {
+    const volunteer = await getUserByEmail(page, volunteerEmail);
+    if (!volunteer) throw new Error("Test volunteer not created");
+
+    await loginAsVolunteer(page, volunteerEmail);
+    const asVolunteer = await page.request.put(
+      "/api/admin/year-in-review/twin-weighting",
+      { data: { weights: tuned.weights, floor: tuned.floor } },
+    );
+    expect(asVolunteer.status()).toBe(403);
+
+    await asAdmin(browser, async (adminPage) => {
+      const put = (data: unknown) =>
+        adminPage.request.put("/api/admin/year-in-review/twin-weighting", {
+          data,
+        });
+      const ranking = async () =>
+        (
+          await (
+            await adminPage.request.get(
+              `/api/admin/year-in-review/${volunteer.id}/twin?year=${year}`,
+            )
+          ).json()
+        ).ranking;
+
+      const original = await ranking();
+      const restore = { weights: original.weights, floor: original.floor };
+
+      // A weighting that couldn't score anyone, and one out of range.
+      expect(
+        (
+          await put({
+            weights: { roles: 0, weekdays: 0, months: 0, volume: 0 },
+            floor: 0.6,
+          })
+        ).status(),
+      ).toBe(400);
+      expect(
+        (
+          await put({ weights: { ...tuned.weights, volume: 4 }, floor: 0.6 })
+        ).status(),
+      ).toBe(400);
+      expect((await put({ floor: 0.6 })).status()).toBe(400);
+
+      try {
+        const saved = await put(tuned);
+        expect(saved.ok()).toBe(true);
+        expect((await saved.json()).weighting).toEqual(tuned);
+
+        // The ranking scores with it, so every video made from now does too.
+        const after = await ranking();
+        expect(after.weights).toEqual(tuned.weights);
+        expect(after.floor).toBe(tuned.floor);
+      } finally {
+        expect((await put(restore)).ok()).toBe(true);
+      }
+    });
   });
 
   test("the mobile endpoint needs the app's token", async ({ request }) => {
