@@ -1,5 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { nowInNZT } from "@/lib/timezone";
+import {
+  DEFAULT_TWIN_WEIGHTING,
+  TWIN_PARTS,
+  type TwinWeighting,
+  type TwinWeights,
+} from "@/lib/year-in-review";
 
 /**
  * Whether volunteers can see their "Everybody Eats, Served" video, and which
@@ -13,6 +19,7 @@ export const YEAR_IN_REVIEW_CATEGORY = "YEAR_IN_REVIEW";
 const KEYS = {
   enabled: "YEAR_IN_REVIEW_ENABLED",
   year: "YEAR_IN_REVIEW_YEAR",
+  twinWeighting: "YEAR_IN_REVIEW_TWIN_WEIGHTING",
 } as const;
 
 export type YearInReviewSettings = {
@@ -66,6 +73,65 @@ export async function saveYearInReviewSettings(
       })
     )
   );
+}
+
+/**
+ * How the twin scene matches people, as an admin left it at
+ * /admin/year-in-review. Anything missing or out of range falls back to the
+ * video's own weighting, so a bad row can never stop a video being made.
+ */
+export function readTwinWeighting(stored: string | undefined): TwinWeighting {
+  const share = (value: unknown) =>
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= 1
+      ? value
+      : null;
+  try {
+    const raw = JSON.parse(stored ?? "") as {
+      weights?: Record<string, unknown>;
+      floor?: unknown;
+    };
+    const weights = Object.fromEntries(
+      TWIN_PARTS.map((part) => [part, share(raw.weights?.[part])]),
+    ) as Record<keyof TwinWeights, number | null>;
+    const floor = share(raw.floor);
+    if (floor === null || TWIN_PARTS.some((part) => weights[part] === null)) {
+      return DEFAULT_TWIN_WEIGHTING;
+    }
+    // All-zero weights would score everyone the same.
+    const total = TWIN_PARTS.reduce((sum, part) => sum + weights[part]!, 0);
+    if (total <= 0) return DEFAULT_TWIN_WEIGHTING;
+    return { weights: weights as TwinWeights, floor };
+  } catch {
+    return DEFAULT_TWIN_WEIGHTING;
+  }
+}
+
+export async function getTwinWeighting(): Promise<TwinWeighting> {
+  const row = await prisma.siteSetting.findUnique({
+    where: { key: KEYS.twinWeighting },
+    select: { value: true },
+  });
+  return readTwinWeighting(row?.value);
+}
+
+export async function saveTwinWeighting(
+  weighting: TwinWeighting,
+  adminId: string
+): Promise<void> {
+  const row = {
+    key: KEYS.twinWeighting,
+    value: JSON.stringify(weighting),
+    description:
+      "How the Everybody Eats, Served twin scene matches two volunteers",
+  };
+  await prisma.siteSetting.upsert({
+    where: { key: row.key },
+    create: { ...row, category: YEAR_IN_REVIEW_CATEGORY, updatedBy: adminId },
+    update: { value: row.value, updatedBy: adminId },
+  });
 }
 
 /**

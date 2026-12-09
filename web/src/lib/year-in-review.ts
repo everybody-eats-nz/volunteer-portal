@@ -279,6 +279,16 @@ export const TWIN_WEIGHTS = {
 
 export type TwinWeight = keyof typeof TWIN_WEIGHTS;
 
+export type TwinWeights = Record<TwinWeight, number>;
+
+/** The parts of a match, in the order they're weighed up and shown. */
+export const TWIN_PARTS = [
+  "roles",
+  "weekdays",
+  "months",
+  "volume",
+] as const satisfies readonly TwinWeight[];
+
 /**
  * How close two shift counts are, 0 to 1, on a log scale: 12 shifts and 20
  * are close, 1 and 300 are not. A plain min/max ratio put every quiet year
@@ -299,8 +309,44 @@ function volumeCloseness(a: number, b: number): number {
  */
 export const TWIN_VOLUME_FLOOR = 0.6;
 
+/**
+ * What a match is scored on: how much each part counts, and how close two
+ * years have to be in size to be twins at all. Admins can tune both at
+ * /admin/year-in-review; {@link DEFAULT_TWIN_WEIGHTING} is what they start
+ * from.
+ */
+export type TwinWeighting = {
+  weights: TwinWeights;
+  floor: number;
+};
+
+export const DEFAULT_TWIN_WEIGHTING: TwinWeighting = {
+  weights: { ...TWIN_WEIGHTS },
+  floor: TWIN_VOLUME_FLOOR,
+};
+
+/**
+ * The weights as shares of their total, so a tuner can pull one of them
+ * without having to keep all four adding up to 1. Negative weights count as
+ * zero, and weights that are all zero fall back to the video's own, which
+ * beats scoring every candidate the same.
+ */
+export function twinWeightShares(weights: TwinWeights): TwinWeights {
+  const total = TWIN_PARTS.reduce(
+    (sum, part) => sum + Math.max(0, weights[part]),
+    0,
+  );
+  if (total <= 0) return { ...TWIN_WEIGHTS };
+  return Object.fromEntries(
+    TWIN_PARTS.map((part) => [part, Math.max(0, weights[part]) / total]),
+  ) as TwinWeights;
+}
+
+/** Each part of a twin match, 0 to 1, before any weighting. */
+export type TwinParts = Record<TwinWeight, number>;
+
 /** Each part of a twin match, 0 to 1, before its weight. */
-export type TwinScore = Record<TwinWeight, number> & {
+export type TwinScore = TwinParts & {
   /** The weighted total, 0 to 1. */
   total: number;
   /** False when the two years are too far apart in size (see the floor). */
@@ -308,35 +354,57 @@ export type TwinScore = Record<TwinWeight, number> & {
 };
 
 /**
- * How alike two volunteers' years were: the mahi they did, the nights of the
- * week they came in, the months they were busy, and how big a year each put
- * in. Habits are compared as shares, not totals, so a quiet year and a busy
- * one with the same rhythm still match on rhythm; size is its own term, so
- * a regular twins with a regular.
+ * How alike two volunteers' years were, part by part: the mahi they did, the
+ * nights of the week they came in, the months they were busy, and how big a
+ * year each put in. Habits are compared as shares, not totals, so a quiet
+ * year and a busy one with the same rhythm still match on rhythm; size is
+ * its own part, so a regular twins with a regular.
  */
-export function twinScore(
+export function twinParts(
   a: VolunteerYearShape,
   b: VolunteerYearShape,
-): TwinScore {
-  const parts = {
+): TwinParts {
+  return {
     roles: cosine(...roleVectors(a.roles, b.roles)),
     weekdays: cosine(a.weekdays, b.weekdays),
     months: cosine(a.months, b.months),
     volume: volumeCloseness(a.shifts, b.shifts),
   };
-  const total = Object.entries(parts).reduce(
-    (sum, [part, value]) => sum + TWIN_WEIGHTS[part as TwinWeight] * value,
+}
+
+/**
+ * Parts already worked out, weighed up. The parts never change with the
+ * weighting, so a tuner can re-score a whole pool without comparing the
+ * years again.
+ */
+export function scoreTwinParts(
+  parts: TwinParts,
+  weighting: TwinWeighting = DEFAULT_TWIN_WEIGHTING,
+): TwinScore {
+  const shares = twinWeightShares(weighting.weights);
+  const total = TWIN_PARTS.reduce(
+    (sum, part) => sum + shares[part] * parts[part],
     0,
   );
-  return { ...parts, total, inBand: parts.volume >= TWIN_VOLUME_FLOOR };
+  return { ...parts, total, inBand: parts.volume >= weighting.floor };
+}
+
+/** How alike two volunteers' years were, as one weighted score. */
+export function twinScore(
+  a: VolunteerYearShape,
+  b: VolunteerYearShape,
+  weighting: TwinWeighting = DEFAULT_TWIN_WEIGHTING,
+): TwinScore {
+  return scoreTwinParts(twinParts(a, b), weighting);
 }
 
 /** The weighted total alone, 0 to 1. */
 export function twinSimilarity(
   a: VolunteerYearShape,
   b: VolunteerYearShape,
+  weighting: TwinWeighting = DEFAULT_TWIN_WEIGHTING,
 ): number {
-  return twinScore(a, b).total;
+  return twinScore(a, b, weighting).total;
 }
 
 export type RankedTwin<T> = {
@@ -344,36 +412,58 @@ export type RankedTwin<T> = {
   score: TwinScore;
 };
 
+/** A candidate whose parts are already worked out, ready to be weighed up. */
+export type PartScored = {
+  userId: string;
+  shifts: number;
+  parts: TwinParts;
+};
+
 /**
- * Everyone who could be `me`'s twin, best first. Years too far apart in size
- * rank below those in band however well their habits line up, which is what
- * keeps a regular off a one-shift match. Ties go to the closer shift count,
- * then the lower id, so the same data always picks the same twin.
+ * Candidates whose parts are already worked out, best first, under any
+ * weighting. Years too far apart in size rank below those in band however
+ * well their habits line up, which is what keeps a regular off a one-shift
+ * match. Ties go to the closer shift count, then the lower id, so the same
+ * data always picks the same twin.
  */
-export function rankTwins<T extends VolunteerYearShape>(
-  me: VolunteerYearShape,
+export function rankByParts<T extends PartScored>(
+  myShifts: number,
   candidates: T[],
-): RankedTwin<T>[] {
+  weighting: TwinWeighting = DEFAULT_TWIN_WEIGHTING,
+): (T & { score: TwinScore })[] {
   return candidates
-    .filter((c) => c.userId !== me.userId && c.shifts > 0)
-    .map((twin) => {
-      const score = twinScore(me, twin);
-      return {
-        twin,
-        score,
-        // Rounded so float noise never decides a tie.
-        sort: Math.round(score.total * 1e6),
-        gap: Math.abs(twin.shifts - me.shifts),
-      };
-    })
+    .map((candidate) => ({
+      ...candidate,
+      score: scoreTwinParts(candidate.parts, weighting),
+    }))
     .sort(
       (a, b) =>
         Number(b.score.inBand) - Number(a.score.inBand) ||
-        b.sort - a.sort ||
-        a.gap - b.gap ||
-        a.twin.userId.localeCompare(b.twin.userId),
-    )
-    .map(({ twin, score }) => ({ twin, score }));
+        // Rounded so float noise never decides a tie.
+        Math.round(b.score.total * 1e6) - Math.round(a.score.total * 1e6) ||
+        Math.abs(a.shifts - myShifts) - Math.abs(b.shifts - myShifts) ||
+        a.userId.localeCompare(b.userId),
+    );
+}
+
+/** Everyone who could be `me`'s twin, best first (see {@link rankByParts}). */
+export function rankTwins<T extends VolunteerYearShape>(
+  me: VolunteerYearShape,
+  candidates: T[],
+  weighting: TwinWeighting = DEFAULT_TWIN_WEIGHTING,
+): RankedTwin<T>[] {
+  return rankByParts(
+    me.shifts,
+    candidates
+      .filter((c) => c.userId !== me.userId && c.shifts > 0)
+      .map((twin) => ({
+        userId: twin.userId,
+        shifts: twin.shifts,
+        parts: twinParts(me, twin),
+        twin,
+      })),
+    weighting,
+  ).map(({ twin, score }) => ({ twin, score }));
 }
 
 /**
