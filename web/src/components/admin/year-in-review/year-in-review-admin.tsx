@@ -24,6 +24,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { YearInReviewPlayerFrame } from "@/components/year-in-review/year-in-review-player-frame";
 import { YearInReviewSharePanel } from "@/components/year-in-review/year-in-review-share-panel";
+import { TwinRanking } from "@/components/admin/year-in-review/twin-ranking";
 import type { BatchStatus } from "@/lib/year-in-review-render.server";
 import type { YearInReviewSettings } from "@/lib/year-in-review-settings";
 import type { YearInReviewProps } from "@/remotion/year-in-review/schema";
@@ -300,7 +301,10 @@ function BatchGenerate({ year }: { readonly year: number }) {
   );
 }
 
-/** Find anyone, then watch and download their video for `year`. */
+/**
+ * Find anyone, then watch their video for `year`, make it again, and see why
+ * they got the twin they did.
+ */
 function PersonPreview({ year }: { readonly year: number }) {
   const [query, setQuery] = useState("");
   const [person, setPerson] = useState<UserSearchHit | null>(null);
@@ -398,6 +402,7 @@ function PersonPreview({ year }: { readonly year: number }) {
                 year={year}
                 userId={person.id}
                 heading={`${displayName(person)}'s ${year}`}
+                canRegenerate
               />
             </div>
           ) : (
@@ -409,6 +414,15 @@ function PersonPreview({ year }: { readonly year: number }) {
               there&apos;s no video.
             </p>
           ))}
+
+        {person && preview?.data && (
+          <TwinRanking
+            key={person.id}
+            userId={person.id}
+            year={year}
+            name={displayName(person)}
+          />
+        )}
       </CardContent>
     </Card>
   );

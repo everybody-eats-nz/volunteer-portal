@@ -100,7 +100,7 @@ export const Meals = ({ impact }: YearInReviewProps) => (
     style={{ paddingTop: CONTENT_TOP }}
   >
     <Words
-      text="On your nights, the whānau served"
+      text="On your nights, the tīma served"
       delay={0.05}
       stagger={0.05}
       style={lead}

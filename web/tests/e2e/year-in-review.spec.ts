@@ -35,7 +35,7 @@ test.describe("Everybody Eats, Served", () => {
     new Intl.DateTimeFormat("en-NZ", {
       timeZone: "Pacific/Auckland",
       year: "numeric",
-    }).format(shiftStart)
+    }).format(shiftStart),
   );
   let originalSettings: Settings | null = null;
 
@@ -48,7 +48,7 @@ test.describe("Everybody Eats, Served", () => {
 
   async function asAdmin<T>(
     browser: Browser,
-    run: (page: Page) => Promise<T>
+    run: (page: Page) => Promise<T>,
   ): Promise<T> {
     const page = await browser.newPage();
     try {
@@ -69,7 +69,7 @@ test.describe("Everybody Eats, Served", () => {
             .getByTestId("year-in-review-enabled-switch")
             .getAttribute("aria-checked")) === "true",
         year: Number(
-          await page.getByTestId("year-in-review-year-select").textContent()
+          await page.getByTestId("year-in-review-year-select").textContent(),
         ),
       };
 
@@ -110,12 +110,12 @@ test.describe("Everybody Eats, Served", () => {
 
     await loginAsVolunteer(page, volunteerEmail);
     await expect(
-      page.getByTestId("dashboard-year-in-review-banner")
+      page.getByTestId("dashboard-year-in-review-banner"),
     ).toHaveCount(0);
 
     await gotoSettled(page, "/year-in-review");
     await expect(page.getByTestId("year-in-review-empty")).toContainText(
-      "Not quite ready"
+      "Not quite ready",
     );
     await expect(page.getByTestId("year-in-review-player")).toHaveCount(0);
   });
@@ -130,7 +130,9 @@ test.describe("Everybody Eats, Served", () => {
     const toggle = page.getByTestId("year-in-review-enabled-switch");
     await expect(toggle).toHaveAttribute("aria-checked", "false");
     await toggle.click();
-    await expect(page.getByText("Everybody Eats, Served is on for everyone")).toBeVisible();
+    await expect(
+      page.getByText("Everybody Eats, Served is on for everyone"),
+    ).toBeVisible();
     await expect(toggle).toHaveAttribute("aria-checked", "true");
 
     await loginAsVolunteer(page, volunteerEmail);
@@ -142,11 +144,11 @@ test.describe("Everybody Eats, Served", () => {
 
     await gotoSettled(page, "/year-in-review");
     await expect(page.getByTestId("year-in-review-heading")).toContainText(
-      String(year)
+      String(year),
     );
     await expect(page.getByTestId("year-in-review-player")).toBeVisible();
     await expect(
-      page.getByTestId("year-in-review-export-button")
+      page.getByTestId("year-in-review-export-button"),
     ).toBeVisible();
   });
 
@@ -156,11 +158,59 @@ test.describe("Everybody Eats, Served", () => {
     await gotoSettled(page, "/admin/year-in-review");
 
     await page.getByTestId("year-in-review-person-search").fill(volunteerEmail);
-    await page.getByRole("option", { name: new RegExp(volunteerEmail) }).click();
+    await page
+      .getByRole("option", { name: new RegExp(volunteerEmail) })
+      .click();
 
     const preview = page.getByTestId("year-in-review-preview");
     await expect(preview.getByTestId("year-in-review-player")).toBeVisible();
     await expect(preview).toContainText(`Aroha Mahi ${runId}'s ${year}`);
+  });
+
+  // The admin twin view has to explain the twin the video actually picked,
+  // so it reads the ranking from the same code the video does.
+  test("an admin can see why someone got their twin", async ({
+    page,
+    browser,
+  }) => {
+    const volunteer = await getUserByEmail(page, volunteerEmail);
+    if (!volunteer) throw new Error("Test volunteer not created");
+
+    const ranking = await asAdmin(browser, async (adminPage) => {
+      const response = await adminPage.request.get(
+        `/api/admin/year-in-review/${volunteer.id}/twin?year=${year}`,
+      );
+      expect(response.ok()).toBe(true);
+      return (await response.json()).ranking;
+    });
+
+    // Null only without a home restaurant; this volunteer worked a shift.
+    expect(ranking).not.toBeNull();
+    expect(ranking.me.shifts).toBeGreaterThan(0);
+    expect(ranking.weights.volume).toBeGreaterThan(0);
+
+    // Everyone in band ranks above everyone out of it, and the pick is first.
+    const inBand = ranking.candidates.map(
+      (c: { score: { inBand: boolean } }) => c.score.inBand,
+    );
+    expect(inBand).toEqual([...inBand].sort((a, b) => Number(b) - Number(a)));
+    if (ranking.candidates.length > 0) {
+      expect(ranking.candidates[0].picked).toBe(true);
+      expect(
+        ranking.candidates.slice(1).some((c: { picked: boolean }) => c.picked),
+      ).toBe(false);
+    }
+  });
+
+  test("volunteers can't see the twin ranking", async ({ page }) => {
+    await loginAsVolunteer(page, volunteerEmail);
+    const volunteer = await getUserByEmail(page, volunteerEmail);
+    if (!volunteer) throw new Error("Test volunteer not created");
+
+    const response = await page.request.get(
+      `/api/admin/year-in-review/${volunteer.id}/twin?year=${year}`,
+    );
+    expect(response.status()).toBe(403);
   });
 
   test("the mobile endpoint needs the app's token", async ({ request }) => {
@@ -170,13 +220,8 @@ test.describe("Everybody Eats, Served", () => {
 
   // Only checks access: asking for a video starts a server render, which
   // needs the Remotion bundle and Chrome that only the production image has.
-  test("volunteers can only get their own video", async ({
-    page,
-    request,
-  }) => {
-    expect((await request.get("/api/year-in-review/video")).status()).toBe(
-      401
-    );
+  test("volunteers can only get their own video", async ({ page, request }) => {
+    expect((await request.get("/api/year-in-review/video")).status()).toBe(401);
 
     await loginAsAdmin(page);
     await saveSettings(page, { enabled: true, year });
@@ -188,7 +233,7 @@ test.describe("Everybody Eats, Served", () => {
 
     for (const path of ["video", "video/file"]) {
       const someoneElse = await page.request.get(
-        `/api/year-in-review/${path}?userId=someone-else`
+        `/api/year-in-review/${path}?userId=someone-else`,
       );
       expect(someoneElse.status()).toBe(403);
     }

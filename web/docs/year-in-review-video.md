@@ -21,6 +21,12 @@ that year gets a video.
 palette entries, can watch anyone's video, and can open theirs before it's
 switched on.
 
+**One person:** search anyone on the admin page to watch their video, get
+the MP4, or make it again. "Make it again" (`?force=1` on
+`POST /api/year-in-review/video`, managers only) re-renders just that person
+without waiting on the cache or a batch, which is how to see a change to the
+video on a real volunteer's year.
+
 **Batches:** the admin page can queue everyone's video for the year ahead of
 time: "Generate missing" skips people with a finished video, "Regenerate all"
 renders everyone again (e.g. after bumping `VIDEO_DESIGN`). It uses the same
@@ -113,11 +119,24 @@ private friends count too.
 After Spotify Wrapped 2026's Audio Twin. The twin always comes from a
 different home restaurant (most shifts that year) than the volunteer's
 own, anywhere in the country. The twin is whoever's year was most alike
-(`twinSimilarity` in `lib/year-in-review.ts`): 40% the mix of shift types,
-30% the nights of the week, 15% the busy months, 15% how close their shift
-counts are. Shares rather than totals, so a newcomer and a regular with the
-same habits still match. Exact ties go to the lower user id, so a video
+(`twinScore` in `lib/year-in-review.ts`): 35% the mix of shift types, 25%
+the nights of the week, 10% the busy months, 30% how big a year each put in.
+Habits are shares rather than totals, so a quiet year and a busy one with
+the same rhythm still match on rhythm.
+
+Size is also a gate, not only a weight. A single shift lines up perfectly
+with a regular's top role, night and month, so it scores 1 on every habit
+however little volume counts; that put hundreds-of-shifts regulars next to
+one-shift volunteers. `rankTwins` compares shift counts on a log scale
+(`TWIN_VOLUME_FLOOR`, roughly a three to fourfold difference) and ranks
+everyone out of that band below everyone in it, whatever they score.
+Volunteers with no one in their band still get the closest match going, so
+the scene never empties. Exact ties go to the lower user id, so a video
 never changes twin without the data changing.
+
+Admins can see the whole ranking, scores broken into their parts, under
+"Why this twin" on the admin page (`GET /api/admin/year-in-review/[userId]/twin`),
+which reads it from the same `rankTwins` the video uses.
 
 The scene is titled "Your volunteer twin", over two overlapping circles
 that glide in and bump together on the beat: the volunteer's own photo
