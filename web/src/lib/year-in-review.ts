@@ -72,7 +72,7 @@ function indexOfMax(values: number[]): number {
 
 export function summariseShifts(shifts: CompletedShift[]) {
   const sorted = [...shifts].sort(
-    (a, b) => a.start.getTime() - b.start.getTime()
+    (a, b) => a.start.getTime() - b.start.getTime(),
   );
   const months = Array<number>(12).fill(0);
   const weekdays = Array<number>(7).fill(0);
@@ -101,7 +101,7 @@ export function summariseShifts(shifts: CompletedShift[]) {
     favouriteWeekdayCount: weekdays[favouriteWeekday],
     roles: rankByCount(sorted.map((s) => s.role)),
     locations: rankByCount(
-      sorted.flatMap((s) => (s.location ? [s.location] : []))
+      sorted.flatMap((s) => (s.location ? [s.location] : [])),
     ),
   };
 }
@@ -126,7 +126,7 @@ export function topPercent(mine: number, everyone: number[]): number | null {
 export function rankFriendsByNights<T extends { id: string }>(
   friends: T[],
   coVolunteerNights: { userId: string; night: string }[],
-  limit = 3
+  limit = 3,
 ): (T & { nights: number })[] {
   const nightsByUser = new Map<string, Set<string>>();
   for (const { userId, night } of coVolunteerNights) {
@@ -265,49 +265,123 @@ function roleVectors(
   return [names.map((n) => a.get(n) ?? 0), names.map((n) => b.get(n) ?? 0)];
 }
 
+/** How much each part of a year counts towards a twin match. */
+export const TWIN_WEIGHTS = {
+  /** The mix of shift types they worked. */
+  roles: 0.35,
+  /** The nights of the week they came in. */
+  weekdays: 0.25,
+  /** The months they were busy. */
+  months: 0.1,
+  /** How big a year each of them put in. */
+  volume: 0.3,
+} as const;
+
+export type TwinWeight = keyof typeof TWIN_WEIGHTS;
+
 /**
- * How alike two volunteers' years were, 0 to 1: the mahi they did, the
- * nights of the week they came in, the months they were busy, and how many
- * shifts they did. Shares, not totals, so a regular and a newcomer with the
- * same habits still match on habits.
+ * How close two shift counts are, 0 to 1, on a log scale: 12 shifts and 20
+ * are close, 1 and 300 are not. A plain min/max ratio put every quiet year
+ * the same tiny distance from a regular's, so volume never moved the score
+ * and a single shift could win on habits alone.
  */
+function volumeCloseness(a: number, b: number): number {
+  // +2 so the first few shifts are still told apart: log(1) is 0.
+  const lo = Math.log(Math.min(a, b) + 2);
+  const hi = Math.log(Math.max(a, b) + 2);
+  return lo / hi;
+}
+
+/**
+ * Below this, two years are too far apart in size to be twins: roughly a
+ * three to fourfold difference in shifts. Volunteers with no one in their
+ * band still get the closest match going, so the scene never empties.
+ */
+export const TWIN_VOLUME_FLOOR = 0.6;
+
+/** Each part of a twin match, 0 to 1, before its weight. */
+export type TwinScore = Record<TwinWeight, number> & {
+  /** The weighted total, 0 to 1. */
+  total: number;
+  /** False when the two years are too far apart in size (see the floor). */
+  inBand: boolean;
+};
+
+/**
+ * How alike two volunteers' years were: the mahi they did, the nights of the
+ * week they came in, the months they were busy, and how big a year each put
+ * in. Habits are compared as shares, not totals, so a quiet year and a busy
+ * one with the same rhythm still match on rhythm; size is its own term, so
+ * a regular twins with a regular.
+ */
+export function twinScore(
+  a: VolunteerYearShape,
+  b: VolunteerYearShape,
+): TwinScore {
+  const parts = {
+    roles: cosine(...roleVectors(a.roles, b.roles)),
+    weekdays: cosine(a.weekdays, b.weekdays),
+    months: cosine(a.months, b.months),
+    volume: volumeCloseness(a.shifts, b.shifts),
+  };
+  const total = Object.entries(parts).reduce(
+    (sum, [part, value]) => sum + TWIN_WEIGHTS[part as TwinWeight] * value,
+    0,
+  );
+  return { ...parts, total, inBand: parts.volume >= TWIN_VOLUME_FLOOR };
+}
+
+/** The weighted total alone, 0 to 1. */
 export function twinSimilarity(
   a: VolunteerYearShape,
   b: VolunteerYearShape,
 ): number {
-  const shifts = Math.min(a.shifts, b.shifts) / Math.max(a.shifts, b.shifts, 1);
-  return (
-    0.4 * cosine(...roleVectors(a.roles, b.roles)) +
-    0.3 * cosine(a.weekdays, b.weekdays) +
-    0.15 * cosine(a.months, b.months) +
-    0.15 * shifts
-  );
+  return twinScore(a, b).total;
+}
+
+export type RankedTwin<T> = {
+  twin: T;
+  score: TwinScore;
+};
+
+/**
+ * Everyone who could be `me`'s twin, best first. Years too far apart in size
+ * rank below those in band however well their habits line up, which is what
+ * keeps a regular off a one-shift match. Ties go to the closer shift count,
+ * then the lower id, so the same data always picks the same twin.
+ */
+export function rankTwins<T extends VolunteerYearShape>(
+  me: VolunteerYearShape,
+  candidates: T[],
+): RankedTwin<T>[] {
+  return candidates
+    .filter((c) => c.userId !== me.userId && c.shifts > 0)
+    .map((twin) => ({
+      twin,
+      score: twinScore(me, twin),
+      // Rounded so float noise never decides a tie.
+      sort: Math.round(twinSimilarity(me, twin) * 1e6),
+      gap: Math.abs(twin.shifts - me.shifts),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.score.inBand) - Number(a.score.inBand) ||
+        b.sort - a.sort ||
+        a.gap - b.gap ||
+        a.twin.userId.localeCompare(b.twin.userId),
+    )
+    .map(({ twin, score }) => ({ twin, score }));
 }
 
 /**
- * The candidate whose year was most like `me`'s, or null when there's no
- * one to match. Ties go to the closer shift count, then the lower id, so
- * the same data always picks the same twin.
+ * The candidate whose year was most like `me`'s, or null when there's no one
+ * to match.
  */
 export function findTwin<T extends VolunteerYearShape>(
   me: VolunteerYearShape,
   candidates: T[],
 ): T | null {
-  const ranked = candidates
-    .filter((c) => c.userId !== me.userId && c.shifts > 0)
-    .map((twin) => ({
-      twin,
-      // Rounded so float noise never decides a tie.
-      score: Math.round(twinSimilarity(me, twin) * 1e6),
-      gap: Math.abs(twin.shifts - me.shifts),
-    }))
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        a.gap - b.gap ||
-        a.twin.userId.localeCompare(b.twin.userId),
-    );
-  return ranked[0]?.twin ?? null;
+  return rankTwins(me, candidates)[0]?.twin ?? null;
 }
 
 /** Completed shifts for one volunteer, restaurant, role, weekday and month. */

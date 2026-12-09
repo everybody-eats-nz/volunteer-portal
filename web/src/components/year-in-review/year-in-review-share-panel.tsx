@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Loader2, Share2, Video } from "lucide-react";
+import { Download, Loader2, RefreshCw, Share2, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -10,16 +10,19 @@ import { useServerVideo, type ServerVideo } from "./use-server-video";
 /**
  * Gets the MP4 the volunteer can keep or post. The server renders it (about a
  * minute, one at a time), so they can leave and come back to a finished
- * video. Admins pass `userId` / `year` to get someone else's.
+ * video. Admins pass `userId` / `year` to get someone else's, and
+ * `canRegenerate` to make it again after a change to the video or the data.
  */
 export function YearInReviewSharePanel({
   year,
   userId,
   heading = "Share your year",
+  canRegenerate = false,
 }: {
   readonly year: number;
   readonly userId?: string;
   readonly heading?: string;
+  readonly canRegenerate?: boolean;
 }) {
   const { video, isLoading, working, failed, request, shareFile } =
     useServerVideo(userId ? { userId, year } : {});
@@ -60,6 +63,7 @@ export function YearInReviewSharePanel({
             fileUrl={video.fileUrl}
             shareFile={shareFile}
             onShare={share}
+            onRegenerate={canRegenerate ? () => request({ force: true }) : null}
           />
         ) : (
           <div className="space-y-3">
@@ -70,7 +74,7 @@ export function YearInReviewSharePanel({
             )}
             <Button
               size="lg"
-              onClick={request}
+              onClick={() => request()}
               data-testid="year-in-review-export-button"
             >
               <Video aria-hidden />
@@ -114,10 +118,12 @@ function Ready({
   fileUrl,
   shareFile,
   onShare,
+  onRegenerate,
 }: {
   readonly fileUrl: string;
   readonly shareFile: File | null;
   readonly onShare: (file: File) => void;
+  readonly onRegenerate: (() => void) | null;
 }) {
   return (
     <div className="space-y-3">
@@ -146,7 +152,20 @@ function Ready({
             Download
           </a>
         </Button>
+        {onRegenerate && (
+          <Button size="lg" variant="ghost" onClick={onRegenerate}>
+            <RefreshCw aria-hidden />
+            Make it again
+          </Button>
+        )}
       </div>
+      {onRegenerate && (
+        <p className="text-sm text-muted-foreground">
+          Make it again after a change to how the video looks or to the data
+          behind a scene. The video above stays downloadable until the new one
+          is ready.
+        </p>
+      )}
     </div>
   );
 }

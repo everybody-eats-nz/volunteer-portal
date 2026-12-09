@@ -10,8 +10,10 @@ import {
   nzYearRange,
   rankByCount,
   rankFriendsByNights,
+  rankTwins,
   summariseShifts,
   topPercent,
+  twinScore,
   twinSimilarity,
   type VolunteerYearShape,
   volunteerYears,
@@ -22,7 +24,7 @@ const shift = (
   utcStart: string,
   hours: number,
   location: string | null,
-  role: string
+  role: string,
 ) => {
   const start = new Date(utcStart);
   return {
@@ -54,10 +56,10 @@ describe("nightKey", () => {
   it("keys by the NZ day, not the UTC day", () => {
     // 10:30am UTC on 6 Feb is 11:30pm NZ on 6 Feb; 11:30am UTC is 7 Feb NZ.
     expect(nightKey(new Date("2026-02-06T10:30:00Z"), "Wellington")).toBe(
-      "2026-02-06|Wellington"
+      "2026-02-06|Wellington",
     );
     expect(nightKey(new Date("2026-02-06T11:30:00Z"), "Wellington")).toBe(
-      "2026-02-07|Wellington"
+      "2026-02-07|Wellington",
     );
   });
 });
@@ -70,9 +72,10 @@ describe("nightDay", () => {
   });
 
   it("copes with a night with no restaurant", () => {
-    expect(nightDay(nightKey(new Date("2026-07-15T06:00:00Z"), null))).toEqual(
-      { month: 6, weekday: 3 },
-    );
+    expect(nightDay(nightKey(new Date("2026-07-15T06:00:00Z"), null))).toEqual({
+      month: 6,
+      weekday: 3,
+    });
   });
 });
 
@@ -181,7 +184,7 @@ describe("rankFriendsByNights", () => {
 describe("greetingName", () => {
   it("prefers the first name", () => {
     expect(greetingName({ firstName: " Mere ", name: "Mere Smith" })).toBe(
-      "Mere"
+      "Mere",
     );
   });
 
@@ -250,8 +253,47 @@ describe("twinSimilarity", () => {
   it("compares habits as shares, not totals", () => {
     const me = year("me", 4, "Kitchen Prep", 4);
     const regular = year("r", 40, "Kitchen Prep", 4);
-    // Everything but the shift count matches.
-    expect(twinSimilarity(me, regular)).toBeCloseTo(0.85 + 0.15 * 0.1);
+    const score = twinScore(me, regular);
+    // Same role, night and month, whatever the totals.
+    expect(score.roles).toBeCloseTo(1);
+    expect(score.weekdays).toBeCloseTo(1);
+    expect(score.months).toBeCloseTo(1);
+    // The size of the year is the only thing docked, and it's enough to put
+    // them out of band: ten times the shifts isn't a twin.
+    expect(score.volume).toBeLessThan(0.6);
+    expect(score.inBand).toBe(false);
+  });
+
+  it("rates a comparable year above a single shift on the same habits", () => {
+    const regular = year("me", 200, "Kitchen Prep", 4);
+    const oneShift = year("one", 1, "Kitchen Prep", 4);
+    const otherRegular = year("reg", 150, "Kitchen Prep", 4);
+    expect(twinSimilarity(regular, otherRegular)).toBeGreaterThan(
+      twinSimilarity(regular, oneShift),
+    );
+  });
+
+  it("can't rank a single shift down on the total alone", () => {
+    // One shift lines up perfectly with a regular's top role, night and
+    // month, so habits score 1 and the total stays high however little
+    // volume counts. Keeping a regular off that match is the band's job
+    // (see rankTwins), not the weights'.
+    const regular = year("me", 200, "Kitchen Prep", 4);
+    const oneShift = year("one", 1, "Kitchen Prep", 4);
+    const differentNight = year("reg", 150, "Kitchen Prep", 2);
+    expect(twinSimilarity(regular, oneShift)).toBeGreaterThan(
+      twinSimilarity(regular, differentNight),
+    );
+    expect(twinScore(regular, oneShift).inBand).toBe(false);
+    expect(twinScore(regular, differentNight).inBand).toBe(true);
+  });
+
+  it("counts shift volume on a log scale, so quiet years still differ", () => {
+    const one = year("a", 1, "Kitchen Prep", 4);
+    const few = year("b", 4, "Kitchen Prep", 4);
+    const some = year("c", 12, "Kitchen Prep", 4);
+    expect(twinScore(one, few).inBand).toBe(true);
+    expect(twinScore(one, some).inBand).toBe(false);
   });
 });
 
@@ -262,9 +304,28 @@ describe("findTwin", () => {
     const twin = findTwin(me, [
       year("a", 10, "Dishwasher", 2),
       year("b", 9, "Kitchen Prep", 4),
-      year("c", 30, "Front of House", 4),
+      year("c", 12, "Front of House", 4),
     ]);
     expect(twin?.userId).toBe("b");
+  });
+
+  it("won't twin a regular with someone who came once", () => {
+    const regular = year("me", 200, "Kitchen Prep", 4);
+    const twin = findTwin(regular, [
+      // An exact match on habits, but a year nothing like it.
+      year("one", 1, "Kitchen Prep", 4),
+      year("reg", 120, "Dishwasher", 2, 8),
+    ]);
+    expect(twin?.userId).toBe("reg");
+  });
+
+  it("falls back to the closest match when no one is in their band", () => {
+    const regular = year("me", 200, "Kitchen Prep", 4);
+    const twin = findTwin(regular, [
+      year("far", 2, "Dishwasher", 1, 0),
+      year("near", 30, "Kitchen Prep", 4),
+    ]);
+    expect(twin?.userId).toBe("near");
   });
 
   it("settles an exact tie on the id, so a video never changes twin", () => {
@@ -280,6 +341,40 @@ describe("findTwin", () => {
   it("never picks the volunteer themselves, and may find no one", () => {
     expect(findTwin(me, [me])).toBeNull();
     expect(findTwin(me, [])).toBeNull();
+  });
+});
+
+describe("rankTwins", () => {
+  it("ranks everyone in band ahead of everyone out of it", () => {
+    const me = year("me", 40, "Kitchen Prep", 4);
+    const ranked = rankTwins(me, [
+      year("perfect-but-tiny", 1, "Kitchen Prep", 4),
+      year("in-band", 25, "Dishwasher", 1, 0),
+    ]);
+    expect(ranked.map((r) => r.twin.userId)).toEqual([
+      "in-band",
+      "perfect-but-tiny",
+    ]);
+    // The tiny year still scores higher on habits; the band is what decides.
+    expect(ranked[1].score.total).toBeGreaterThan(ranked[0].score.total);
+  });
+
+  it("gives each part of the score, for tuning", () => {
+    const me = year("me", 10, "Kitchen Prep", 4);
+    const [first] = rankTwins(me, [year("b", 10, "Kitchen Prep", 4)]);
+    expect(first.score).toMatchObject({
+      roles: 1,
+      weekdays: 1,
+      months: 1,
+      volume: 1,
+      inBand: true,
+    });
+    expect(first.score.total).toBeCloseTo(1);
+  });
+
+  it("leaves out the volunteer and anyone with no shifts", () => {
+    const me = year("me", 10, "Kitchen Prep", 4);
+    expect(rankTwins(me, [me, year("none", 0, "Kitchen Prep", 4)])).toEqual([]);
   });
 });
 

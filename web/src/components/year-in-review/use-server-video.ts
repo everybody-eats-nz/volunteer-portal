@@ -20,10 +20,11 @@ const isWorking = (video?: ServerVideo) =>
 
 /**
  * The server-rendered MP4 for the signed-in person, or for anyone when an
- * admin passes `userId` / `year`. `request()` asks for it; while it renders
- * the status is polled. Once it's ready and the device can share files, the
- * file is fetched in the background so Share opens instantly: browsers only
- * open the share sheet straight from a tap.
+ * admin passes `userId` / `year`. `request()` asks for it, and an admin can
+ * `request({ force: true })` to render it again even when a finished one is
+ * still good; while it renders the status is polled. Once it's ready and the
+ * device can share files, the file is fetched in the background so Share
+ * opens instantly: browsers only open the share sheet straight from a tap.
  */
 export function useServerVideo(query: { userId?: string; year?: number } = {}) {
   const params = new URLSearchParams();
@@ -36,10 +37,13 @@ export function useServerVideo(query: { userId?: string; year?: number } = {}) {
   });
   const [requestFailed, setRequestFailed] = useState(false);
 
-  const request = async () => {
+  const request = async ({ force = false }: { force?: boolean } = {}) => {
     setRequestFailed(false);
     try {
-      const res = await fetch(url, { method: "POST" });
+      const separator = params.size ? "&" : "?";
+      const res = await fetch(force ? `${url}${separator}force=1` : url, {
+        method: "POST",
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       await mutate((await res.json()) as ServerVideo, { revalidate: false });
     } catch {
@@ -70,9 +74,13 @@ function useShareableFile(fileUrl: string | null): File | null {
       .then((blob) => {
         if (!blob || cancelled) return;
         const year = new URL(fileUrl, location.href).searchParams.get("year");
-        const candidate = new File([blob], `everybody-eats-served-${year}.mp4`, {
-          type: "video/mp4",
-        });
+        const candidate = new File(
+          [blob],
+          `everybody-eats-served-${year}.mp4`,
+          {
+            type: "video/mp4",
+          },
+        );
         if (navigator.canShare({ files: [candidate] })) {
           setFile({ url: fileUrl, file: candidate });
         }

@@ -13,11 +13,14 @@ import {
  * Who an Everybody Eats, Served video request is for. Works for the web
  * (session) and the app (bearer token) alike: everyone gets their own video
  * once it's switched on (managers before then too), and managers can ask for
- * anyone's, for any recent year, with `?userId=` and `?year=`.
+ * anyone's, for any recent year, with `?userId=` and `?year=`. `isManager`
+ * says whether they may do more than watch, such as force a re-render.
  */
 export async function resolveVideoRequest(
-  request: Request
-): Promise<{ userId: string; year: number } | NextResponse> {
+  request: Request,
+): Promise<
+  { userId: string; year: number; isManager: boolean } | NextResponse
+> {
   const mobileUser = await getMobileUser(request);
   const session = mobileUser ? null : await getServerSession(authOptions);
   const viewer = mobileUser
@@ -47,15 +50,15 @@ export async function resolveVideoRequest(
     if (!selectableYears().includes(year)) {
       return NextResponse.json({ error: "Invalid year" }, { status: 400 });
     }
-    return { userId, year };
+    return { userId, year, isManager };
   }
   if (!canViewYearInReview(settings, viewer)) {
     return NextResponse.json(
       { error: "Everybody Eats, Served isn't available yet" },
-      { status: 403 }
+      { status: 403 },
     );
   }
-  return { userId, year: settings.year };
+  return { userId, year: settings.year, isManager };
 }
 
 /** Where the finished MP4 is served from, for this person and year. */
