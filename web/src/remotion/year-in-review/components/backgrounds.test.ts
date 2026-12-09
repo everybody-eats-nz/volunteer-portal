@@ -7,7 +7,7 @@ import { fallAt, warpAt } from "./lightfall";
 import { surgeAt } from "./light-tunnel";
 import { spiralClock } from "./line-spiral";
 import { strokesAt } from "./liquid-ether";
-import { recentBeats } from "./webgl";
+import { makeProgram, recentBeats } from "./webgl";
 
 // theme.ts registers the brand fonts when it loads; there are none in Node.
 // (vi.mock is hoisted above the imports.)
@@ -22,6 +22,36 @@ describe("recentBeats", () => {
 
   it("counts a beat that lands exactly on a frame", () => {
     expect(recentBeats(BEAT * 4, BEAT, 1, 1)).toEqual([BEAT * 4]);
+  });
+});
+
+describe("makeProgram", () => {
+  /** Just enough of a context for a shader that won't compile. */
+  const context = (lost: boolean) =>
+    ({
+      createShader: () => ({}),
+      shaderSource: () => undefined,
+      compileShader: () => undefined,
+      // A lost context answers null to everything.
+      getShaderParameter: () => (lost ? null : false),
+      getShaderInfoLog: () => (lost ? null : "ERROR: 0:1: syntax error"),
+      deleteShader: () => undefined,
+      createProgram: () => ({}),
+      isContextLost: () => lost,
+    }) as unknown as WebGL2RenderingContext;
+
+  it("says why a shader didn't compile", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(makeProgram(context(false), "nonsense", [])).toBeNull();
+    expect(error).toHaveBeenCalledWith("ERROR: 0:1: syntax error");
+    error.mockRestore();
+  });
+
+  it("stays quiet on a lost context, which has no reason to give", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(makeProgram(context(true), "void main() {}", [])).toBeNull();
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 });
 

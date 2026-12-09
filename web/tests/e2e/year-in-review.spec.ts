@@ -169,8 +169,31 @@ test.describe("Everybody Eats, Served", () => {
       .click();
 
     const preview = page.getByTestId("year-in-review-preview");
-    await expect(preview.getByTestId("year-in-review-player")).toBeVisible();
+    const player = preview.getByTestId("year-in-review-player");
+    await expect(player).toBeVisible();
     await expect(preview).toContainText(`Aroha Mahi ${runId}'s ${year}`);
+
+    // The shader background keeps its WebGL context: when React ran the
+    // canvas's effect again (Strict Mode here, a page hidden and shown
+    // again in production) the context used to be given up, leaving a flat
+    // colour. Null where the browser has no WebGL at all.
+    const contextLost = () =>
+      player
+        .locator("canvas")
+        .first()
+        .evaluate((canvas: HTMLCanvasElement) =>
+          canvas.getContext("webgl2")?.isContextLost() ?? null,
+        );
+    await expect(player.locator("canvas").first()).toBeAttached();
+    expect(await contextLost()).not.toBe(true);
+
+    // Away and back: the router keeps the page, canvas and all, while hidden.
+    await page.getByRole("link", { name: "Site Settings" }).click();
+    await page.waitForURL("**/admin/site-settings");
+    await page.goBack();
+    await page.waitForURL("**/admin/year-in-review");
+    await expect(player).toBeVisible();
+    expect(await contextLost()).not.toBe(true);
   });
 
   // The admin twin view has to explain the twin the video actually picked,
