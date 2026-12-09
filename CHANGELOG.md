@@ -1,3 +1,9 @@
+## [0.221.0] - 2026-12-09
+
+### Changes
+- perf(year-in-review): remove the film grain from the Served video ([#1478](https://github.com/everybody-eats-nz/volunteer-portal/pull/1478)) by @malinmalliyawadu
+
+
 ## [0.220.1] - 2026-12-09
 
 ### Changes
