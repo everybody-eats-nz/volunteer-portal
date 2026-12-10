@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { reportServedEvent } from "./report-served-event";
 import { useServerVideo, type ServerVideo } from "./use-server-video";
 
 /**
@@ -12,17 +13,20 @@ import { useServerVideo, type ServerVideo } from "./use-server-video";
  * minute, one at a time), so they can leave and come back to a finished
  * video. Admins pass `userId` / `year` to get someone else's, and
  * `canRegenerate` to make it again after a change to the video or the data.
+ * `eventToken` reports downloads and shares for the admin page's numbers.
  */
 export function YearInReviewSharePanel({
   year,
   userId,
   heading = "Share your year",
   canRegenerate = false,
+  eventToken = null,
 }: {
   readonly year: number;
   readonly userId?: string;
   readonly heading?: string;
   readonly canRegenerate?: boolean;
+  readonly eventToken?: string | null;
 }) {
   const { video, isLoading, working, failed, request, shareFile } =
     useServerVideo(userId ? { userId, year } : {});
@@ -30,6 +34,7 @@ export function YearInReviewSharePanel({
   const share = async (file: File) => {
     try {
       await navigator.share({ files: [file], title: `My ${year}, served` });
+      reportServedEvent(eventToken, "SHARED");
     } catch (error) {
       // Closing the share sheet isn't a failure.
       if (error instanceof DOMException && error.name === "AbortError") return;
@@ -63,6 +68,7 @@ export function YearInReviewSharePanel({
             fileUrl={video.fileUrl}
             shareFile={shareFile}
             onShare={share}
+            onDownload={() => reportServedEvent(eventToken, "DOWNLOADED")}
             onRegenerate={canRegenerate ? () => request({ force: true }) : null}
           />
         ) : (
@@ -118,11 +124,13 @@ function Ready({
   fileUrl,
   shareFile,
   onShare,
+  onDownload,
   onRegenerate,
 }: {
   readonly fileUrl: string;
   readonly shareFile: File | null;
   readonly onShare: (file: File) => void;
+  readonly onDownload: () => void;
   readonly onRegenerate: (() => void) | null;
 }) {
   return (
@@ -147,7 +155,7 @@ function Ready({
           variant={shareFile ? "outline" : "default"}
           data-testid="year-in-review-download-button"
         >
-          <a href={fileUrl} download>
+          <a href={fileUrl} download onClick={onDownload}>
             <Download aria-hidden />
             Download
           </a>

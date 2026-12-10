@@ -3,7 +3,8 @@ import {
   averageRenderSeconds,
   batchCandidates,
   batchIsFull,
-  batchScopeCounts,
+  batchScopeShifts,
+  countWithShifts,
   describeBytes,
   describeDuration,
   paceCores,
@@ -115,13 +116,40 @@ describe("batchCandidates", () => {
   });
 });
 
-describe("batchScopeCounts", () => {
-  it("counts who each kind of batch could take now", () => {
-    expect(batchScopeCounts(people, videos, DESIGN, during)).toEqual({
-      MISSING: 3,
-      OUTDATED: 1,
-      ALL: 5,
+describe("batchCandidates with a shift cut-off", () => {
+  it("leaves out anyone with fewer shifts than the cut-off", () => {
+    expect(
+      batchCandidates("MISSING", people, videos, DESIGN, batchStart, 5),
+    ).toEqual(["regular", "failed"]);
+    expect(
+      batchCandidates("ALL", people, videos, DESIGN, batchStart, 31),
+    ).toEqual(["regular"]);
+  });
+
+  it("takes everyone at the default of one shift", () => {
+    expect(
+      batchCandidates("MISSING", people, videos, DESIGN, batchStart),
+    ).toEqual(
+      batchCandidates("MISSING", people, videos, DESIGN, batchStart, 1),
+    );
+  });
+});
+
+describe("batchScopeShifts", () => {
+  it("lists the shifts of who each kind of batch could take now, most first", () => {
+    expect(batchScopeShifts(people, videos, DESIGN, during)).toEqual({
+      MISSING: [40, 5, 2],
+      OUTDATED: [30],
+      ALL: [40, 30, 12, 5, 2],
     });
+  });
+
+  it("counts them for any cut-off", () => {
+    const { MISSING, ALL } = batchScopeShifts(people, videos, DESIGN, during);
+    expect(countWithShifts(MISSING, 1)).toBe(3);
+    expect(countWithShifts(MISSING, 5)).toBe(2);
+    expect(countWithShifts(ALL, 13)).toBe(2);
+    expect(countWithShifts(ALL, 100)).toBe(0);
   });
 });
 

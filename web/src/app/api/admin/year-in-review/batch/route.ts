@@ -1,7 +1,11 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireYearInReviewManager } from "@/lib/year-in-review-access.server";
-import { BATCH_SCOPES, MAX_BATCH_SIZE } from "@/lib/year-in-review-batch";
+import {
+  BATCH_SCOPES,
+  MAX_BATCH_SIZE,
+  MAX_MIN_SHIFTS,
+} from "@/lib/year-in-review-batch";
 import {
   drainRenderQueue,
   getOpenBatch,
@@ -14,15 +18,17 @@ const bodySchema = z.object({
   year: z.number().int(),
   scope: z.enum(BATCH_SCOPES),
   size: z.number().int().min(1).max(MAX_BATCH_SIZE),
+  minShifts: z.number().int().min(1).max(MAX_MIN_SHIFTS).default(1),
 });
 
 /**
- * POST /api/admin/year-in-review/batch  { year, scope, size }
+ * POST /api/admin/year-in-review/batch  { year, scope, size, minShifts? }
  *
  * Starts a batch: up to `size` videos for the year, for people without one
  * ("MISSING"), with one made before the current design ("OUTDATED"), or
- * everyone ("ALL"). They render one at a time in the background, most shifts
- * first. One batch runs at a time: 409 while another is open.
+ * everyone ("ALL"), leaving out anyone with fewer than `minShifts` shifts
+ * that year (default 1: everyone). They render one at a time in the
+ * background, most shifts first. One batch runs at a time: 409 while another is open.
  */
 export async function POST(request: Request) {
   const manager = await requireYearInReviewManager();

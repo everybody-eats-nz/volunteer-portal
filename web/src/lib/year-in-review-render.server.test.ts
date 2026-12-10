@@ -57,6 +57,7 @@ describe("startBatch", () => {
     year: 2026,
     scope: "MISSING" as const,
     size: 25,
+    minShifts: 5,
     adminId: "admin-1",
   };
 
@@ -67,7 +68,13 @@ describe("startBatch", () => {
 
     await expect(startBatch(input)).resolves.toBe(created);
     expect(db.tx.yearInReviewBatch.create).toHaveBeenCalledWith({
-      data: { year: 2026, scope: "MISSING", size: 25, createdById: "admin-1" },
+      data: {
+        year: 2026,
+        scope: "MISSING",
+        size: 25,
+        minShifts: 5,
+        createdById: "admin-1",
+      },
     });
   });
 

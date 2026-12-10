@@ -9,7 +9,7 @@ non-profits.
 
 | Where | What |
 |-------|------|
-| `/admin/year-in-review` | Managers release it to everyone, pick the year, make the videos in batches, and see where everyone's video stands |
+| `/admin/year-in-review` | Managers release it to everyone, pick the year, see how it's landing (opened, watched, shared), make the videos in batches, and see where everyone's video stands |
 | `/admin/year-in-review/[userId]` | One person's video: watch it, download it, make it again, and see why they got their twin |
 | `/dashboard` | A banner once it's on, for anyone with a completed shift that year |
 | `/year-in-review` | The volunteer's video: player, then "Get the video" renders the MP4 on the server for Download / Share |
@@ -24,16 +24,20 @@ switched on.
 
 ### The admin page
 
-Three parts, in the order a manager needs them (`components/admin/year-in-review/`):
+Four parts, in the order a manager needs them (`components/admin/year-in-review/`):
 
 1. **Release** (`release-panel.tsx`): one sentence on whether the year is out,
    the year picker, and "Release 2026" / "Take it down" behind a confirmation.
    It says how many videos are already made, since anyone else's is made when
    they first open it.
-2. **Making the videos** (`rendering-panel.tsx`): what's rendering now, then
+2. **How it's landing** (`engagement-panel.tsx`): of everyone with a video,
+   how many opened, pressed play, watched to the end and downloaded or shared
+   theirs; first-time viewers and sharers per day; web versus app; and the
+   same split by how many shifts people did. See Engagement below.
+3. **Making the videos** (`rendering-panel.tsx`): what's rendering now, then
    either the form to start a batch or the batch under way with Pause and
    Stop; the batch pace; how much storage the videos take; earlier batches.
-3. **Everyone's video** (`people-panel.tsx`): a bar of the year's videos by
+4. **Everyone's video** (`people-panel.tsx`): a bar of the year's videos by
    state (ready, made before the latest design, being made, waiting, failed,
    not made) whose legend filters the list, a search, and a paged table. The
    filter lives in the URL (`?state=&q=&page=`). Each row opens the person's
@@ -49,6 +53,32 @@ has the MP4 and "Make it again" (`?force=1` on
 person without waiting on the cache or a batch. That's how to see a change to
 the video on a real volunteer's year.
 
+### Engagement
+
+What volunteers do with their video is recorded as `YearInReviewEvent` rows
+(`OPENED`, `PLAYED`, `FINISHED`, `DOWNLOADED`, `SHARED`, each `WEB` or `APP`),
+only for the owner's own video of the released year: admin previews before
+release, and admins watching someone else's, never count
+(`isTracked`, `lib/year-in-review-engagement.server.ts`).
+
+- **Opened**: recorded on the server when `/year-in-review` (web) or
+  `/embed/year-in-review` (app) renders the video.
+- **Played / finished**: the player reports them with `sendBeacon` to
+  `POST /api/year-in-review/events`, carrying a token the page signed
+  (`createEventToken`). A token rather than the session because the app's
+  web view only sends its bearer token with the page itself.
+- **Downloaded / shared (web)**: the share panel reports Download clicks and
+  completed `navigator.share` calls the same way. The file route can't tell,
+  since the page fetches the MP4 ahead of a tap so Share opens instantly.
+- **Shared (app)**: the app only downloads the MP4 when someone taps Save or
+  share, so the file route records a bearer-token download as a share. This
+  works for app builds already in the stores.
+
+The admin numbers count each person once per step, and anyone further along
+counts at every earlier step (`summariseEngagement`,
+`lib/year-in-review-engagement.ts`, unit tested). There's no history from
+before the events were added: the panel says when counting began.
+
 ### Batches
 
 Rendering is the heaviest thing the server does: the shader backgrounds draw
@@ -56,9 +86,13 @@ on the CPU (SwiftShader), and that keeps every core a render can reach busy
 however few frames it draws at once. So videos are made ahead of time in
 batches a manager sizes, and every render is capped.
 
-- **Starting one** (`POST /api/admin/year-in-review/batch { year, scope, size }`):
+- **Starting one** (`POST /api/admin/year-in-review/batch { year, scope, size, minShifts }`):
   pick who (`MISSING`: never made or failed; `OUTDATED`: made before the
-  current `VIDEO_DESIGN`; `ALL`) and how many. One batch runs at a time
+  current `VIDEO_DESIGN`; `ALL`), how many, and optionally a shift cut-off
+  (`minShifts`, default 1: only people with at least that many completed
+  shifts that year, stored on the batch). The overview sends each scope's
+  candidates' shift counts (`scopeShifts`) so the form recounts for any
+  cut-off without asking the server again. One batch runs at a time
   (`409` if one is open). The page estimates the time and storage from recent
   videos.
 - **Nothing is queued up front.** A batch is a `YearInReviewBatch` row; the
@@ -491,12 +525,15 @@ scenes come and go per volunteer. `BPM` in the sounds script and in
 | `src/lib/year-in-review-render.server.ts` | Render queue: request, claim, render, store; batches, pause, the core and priority cap |
 | `src/lib/year-in-review-batch.ts` | Pure batch rules: who's next, cores per pace, estimates (unit tested) |
 | `src/lib/year-in-review-admin.server.ts` | What the admin page shows: overview, people list, one person |
+| `src/lib/year-in-review-engagement.ts` | Pure engagement numbers for "How it's landing" (unit tested) |
+| `src/lib/year-in-review-engagement.server.ts` | Records engagement events, signs the browser's event token, reads the numbers |
 | `src/instrumentation.ts` | Picks rendering back up after a restart |
 | `src/lib/year-in-review-video-storage.server.ts` | Private bucket (or local disk) for the MP4s |
 | `src/app/api/year-in-review/video/` | Request / poll, and the file itself |
+| `src/app/api/year-in-review/events/` | Plays, finishes, downloads and shares reported by the browser |
 | `src/components/year-in-review/` | Player, share panel and its polling hook, dashboard banner |
 | `src/app/admin/year-in-review/` | Admin page, and `[userId]/` for one person |
-| `src/components/admin/year-in-review/` | Release, rendering and people panels; the person page |
-| `src/app/api/admin/year-in-review/` | Settings, `overview`, `people`, `batch`, `render`, twin routes |
+| `src/components/admin/year-in-review/` | Release, engagement, rendering and people panels; the person page |
+| `src/app/api/admin/year-in-review/` | Settings, `overview`, `engagement`, `people`, `batch`, `render`, twin routes |
 | `scripts/year-in-review-sounds.ts` | Synthesises the music bed and sound effects (`npm run video:sounds`) |
 | `remotion.config.ts` | Entry point, Studio port, codecs |

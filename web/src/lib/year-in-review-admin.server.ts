@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { YearInReviewBatch } from "@/generated/client";
 import {
   averageRenderSeconds,
-  batchScopeCounts,
+  batchScopeShifts,
   paceCores,
   RENDER_PACES,
   videoState,
@@ -41,6 +41,8 @@ export type BatchView = {
   year: number;
   scope: BatchScope;
   size: number;
+  /** Only people with at least this many shifts. */
+  minShifts: number;
   started: number;
   ready: number;
   failed: number;
@@ -57,8 +59,11 @@ export type ServedOverview = {
   people: number;
   /** How many of them are in each state. */
   counts: Record<VideoState, number>;
-  /** How many people each kind of batch could take right now. */
-  scopeCounts: Record<BatchScope, number>;
+  /**
+   * The shifts of each person every kind of batch could take right now, most
+   * first, so the page can count them for any shift cut-off.
+   */
+  scopeShifts: Record<BatchScope, number[]>;
   /** The video being rendered now, in any year. */
   rendering: {
     userId: string;
@@ -106,6 +111,7 @@ const toBatchView = (batch: BatchRow): BatchView => ({
   year: batch.year,
   scope: batch.scope,
   size: batch.size,
+  minShifts: batch.minShifts,
   started: batch.started,
   ready: batch.ready,
   failed: batch.failed,
@@ -201,7 +207,7 @@ export async function getServedOverview(year: number): Promise<ServedOverview> {
     year,
     people: people.length,
     counts,
-    scopeCounts: batchScopeCounts(people, videos, VIDEO_DESIGN),
+    scopeShifts: batchScopeShifts(people, videos, VIDEO_DESIGN),
     rendering: rendering
       ? {
           userId: rendering.userId,

@@ -8,7 +8,9 @@ import type {
   ServedOverview,
   ServedPeoplePage,
 } from "@/lib/year-in-review-admin.server";
+import type { ServedEngagement } from "@/lib/year-in-review-engagement";
 import type { YearInReviewSettings } from "@/lib/year-in-review-settings";
+import { EngagementPanel } from "./engagement-panel";
 import { PeoplePanel, type PeopleFilter } from "./people-panel";
 import { ReleasePanel } from "./release-panel";
 import { RenderingPanel } from "./rendering-panel";
@@ -17,6 +19,8 @@ import { RenderingPanel } from "./rendering-panel";
 const ACTIVE_POLL_MS = 4000;
 /** And while nothing is: a volunteer can still ask for theirs at any time. */
 const IDLE_POLL_MS = 30_000;
+/** How often the engagement numbers are read again. */
+const ENGAGEMENT_POLL_MS = 60_000;
 
 const isWorking = (overview?: ServedOverview) =>
   Boolean(
@@ -27,19 +31,21 @@ const isWorking = (overview?: ServedOverview) =>
   );
 
 /**
- * The admin page for Everybody Eats, Served, top to bottom in the order the
- * work happens: whether it's released, making the videos, then everyone's
- * video.
+ * The admin page for Everybody Eats, Served: whether it's released and how
+ * it's landing with volunteers, then the work behind it, making the videos
+ * and everyone's video.
  */
 export function ServedAdmin({
   initialSettings,
   initialOverview,
+  initialEngagement,
   initialPeople,
   initialFilter,
   years,
 }: {
   readonly initialSettings: YearInReviewSettings;
   readonly initialOverview: ServedOverview;
+  readonly initialEngagement: ServedEngagement;
   readonly initialPeople: ServedPeoplePage;
   readonly initialFilter: PeopleFilter;
   readonly years: number[];
@@ -55,6 +61,14 @@ export function ServedAdmin({
       fallbackData: sameYear ? initialOverview : undefined,
       refreshInterval: (latest) =>
         isWorking(latest) ? ACTIVE_POLL_MS : IDLE_POLL_MS,
+    },
+  );
+
+  const { data: engagement } = useSWR<ServedEngagement>(
+    `/api/admin/year-in-review/engagement?year=${year}`,
+    {
+      fallbackData: sameYear ? initialEngagement : undefined,
+      refreshInterval: ENGAGEMENT_POLL_MS,
     },
   );
 
@@ -91,6 +105,7 @@ export function ServedAdmin({
         saving={saving}
         onSave={save}
       />
+      <EngagementPanel engagement={engagement} released={settings.enabled} />
       {overview && (
         <RenderingPanel
           overview={overview}

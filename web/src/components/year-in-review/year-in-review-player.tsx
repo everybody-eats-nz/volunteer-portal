@@ -6,6 +6,7 @@ import { YearInReview } from "@/remotion/year-in-review/YearInReview";
 import type { YearInReviewProps } from "@/remotion/year-in-review/schema";
 import { FPS, getDurationInFrames } from "@/remotion/year-in-review/timeline";
 import { colors, layout } from "@/remotion/year-in-review/theme";
+import { reportServedEvent } from "./report-served-event";
 
 /**
  * The intro opens on an empty frame, so the player waits on the intro once
@@ -175,8 +176,11 @@ const renderPoster: RenderPoster = function Poster() {
  */
 export default function YearInReviewPlayer({
   data,
+  eventToken = null,
 }: {
   readonly data: YearInReviewProps;
+  /** Reports plays and finishes; see reportServedEvent. */
+  readonly eventToken?: string | null;
 }) {
   const playerRef = useRef<PlayerRef>(null);
   const started = useRef(false);
@@ -195,17 +199,20 @@ export default function YearInReviewPlayer({
     playerRef.current?.toggle(event);
   }, []);
 
+  // A watch from the top counts once, however often it's paused on the way.
   const onPlay = useCallback(() => {
     if (started.current) return;
     started.current = true;
     playerRef.current?.seekTo(0);
-  }, []);
+    reportServedEvent(eventToken, "PLAYED");
+  }, [eventToken]);
 
   // Back to the waiting frame at the end, ready to play from the top again.
   const onEnded = useCallback(() => {
     started.current = false;
     playerRef.current?.seekTo(POSTER_FRAME);
-  }, []);
+    reportServedEvent(eventToken, "FINISHED");
+  }, [eventToken]);
 
   useEffect(() => {
     const player = playerRef.current;
