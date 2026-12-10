@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { after } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -16,6 +17,10 @@ import {
   getYearInReviewSettings,
 } from "@/lib/year-in-review-settings";
 import { getVolunteerYearInReview } from "@/lib/year-in-review.server";
+import {
+  createEventToken,
+  recordServedEvent,
+} from "@/lib/year-in-review-engagement.server";
 
 export const metadata: Metadata = {
   // Already names the brand, so it skips the "| Everybody Eats" template.
@@ -75,6 +80,14 @@ async function YearInReviewContent({
     );
   }
 
+  // An admin's look before release doesn't count towards the numbers on the
+  // admin page.
+  const tracked = { userId, year, platform: "WEB" as const };
+  const eventToken = adminPreview ? null : createEventToken(tracked);
+  if (!adminPreview) {
+    after(() => recordServedEvent({ ...tracked, kind: "OPENED" }));
+  }
+
   return (
     <div className="space-y-6">
       {adminPreview && (
@@ -89,10 +102,11 @@ async function YearInReviewContent({
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-12">
         <YearInReviewPlayerFrame
           data={data}
+          eventToken={eventToken}
           // Short screens shrink it so the controls stay in view.
           className="mx-auto max-w-[min(400px,calc((100dvh-10rem)*9/16))] lg:mx-0"
         />
-        <YearInReviewSharePanel year={data.year} />
+        <YearInReviewSharePanel year={data.year} eventToken={eventToken} />
       </div>
     </div>
   );

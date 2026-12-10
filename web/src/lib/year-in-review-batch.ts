@@ -157,12 +157,16 @@ export type BatchVideo = {
   updatedAt: Date;
 };
 
+/** The most a batch's shift cut-off can be: one shift a day all year. */
+export const MAX_MIN_SHIFTS = 366;
+
 /**
  * Who a batch could take next, in order: most shifts first, since the
- * regulars are the likeliest to open theirs. Skips anyone whose video is
- * already on its way, and anyone whose video was made (or failed) since the
- * batch began, so a batch never renders the same person twice or retries a
- * failure on a loop.
+ * regulars are the likeliest to open theirs. Leaves out anyone with fewer
+ * than `minShifts` shifts that year. Skips anyone whose video is already on
+ * its way, and anyone whose video was made (or failed) since the batch began,
+ * so a batch never renders the same person twice or retries a failure on a
+ * loop.
  */
 export function batchCandidates(
   scope: BatchScope,
@@ -170,9 +174,24 @@ export function batchCandidates(
   videos: ReadonlyMap<string, BatchVideo>,
   design: string,
   since: Date,
+  minShifts = 1,
 ): string[] {
+  return eligible(scope, people, videos, design, since, minShifts).map(
+    (person) => person.userId,
+  );
+}
+
+function eligible(
+  scope: BatchScope,
+  people: BatchPerson[],
+  videos: ReadonlyMap<string, BatchVideo>,
+  design: string,
+  since: Date,
+  minShifts: number,
+): BatchPerson[] {
   return people
-    .filter(({ userId }) => {
+    .filter(({ userId, shifts }) => {
+      if (shifts < minShifts) return false;
       const video = videos.get(userId);
       if (video) {
         if (video.status === "QUEUED" || video.status === "RENDERING") {
@@ -186,26 +205,34 @@ export function batchCandidates(
         ? state === "NONE" || state === "FAILED"
         : state === "OUTDATED";
     })
-    .sort((a, b) => b.shifts - a.shifts || a.userId.localeCompare(b.userId))
-    .map((person) => person.userId);
+    .sort((a, b) => b.shifts - a.shifts || a.userId.localeCompare(b.userId));
 }
 
-/** How many people each kind of batch could take right now. */
-export function batchScopeCounts(
+/**
+ * The shifts of each person every kind of batch could take right now, most
+ * first, so the admin page can count them for any shift cut-off without
+ * asking again.
+ */
+export function batchScopeShifts(
   people: BatchPerson[],
   videos: ReadonlyMap<string, BatchVideo>,
   design: string,
   now: Date = new Date(),
-): Record<BatchScope, number> {
+): Record<BatchScope, number[]> {
   // A batch starting now has made nothing yet, so only in-flight videos drop out.
   const since = new Date(now.getTime() + 1);
-  const count = (scope: BatchScope) =>
-    batchCandidates(scope, people, videos, design, since).length;
+  const shifts = (scope: BatchScope) =>
+    eligible(scope, people, videos, design, since, 1).map((p) => p.shifts);
   return {
-    MISSING: count("MISSING"),
-    OUTDATED: count("OUTDATED"),
-    ALL: count("ALL"),
+    MISSING: shifts("MISSING"),
+    OUTDATED: shifts("OUTDATED"),
+    ALL: shifts("ALL"),
   };
+}
+
+/** How many of `shifts` (from {@link batchScopeShifts}) did at least `minShifts`. */
+export function countWithShifts(shifts: number[], minShifts: number): number {
+  return shifts.filter((n) => n >= minShifts).length;
 }
 
 /**

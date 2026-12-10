@@ -16,9 +16,12 @@ const YearInReviewPlayer = dynamic(() => import("./year-in-review-player"), {
 /** A 9:16 phone-shaped frame holding the video player. */
 export function YearInReviewPlayerFrame({
   data,
+  eventToken = null,
   className,
 }: {
   readonly data: YearInReviewProps;
+  /** Reports plays for the admin page's numbers; null when they don't count. */
+  readonly eventToken?: string | null;
   readonly className?: string;
 }) {
   return (
@@ -29,7 +32,7 @@ export function YearInReviewPlayerFrame({
         className
       )}
     >
-      <YearInReviewPlayer data={data} />
+      <YearInReviewPlayer data={data} eventToken={eventToken} />
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { Loader2, Pause, Play, Square, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { SectionHeading } from "@/components/admin/section-heading";
 import { StatusBadge } from "@/components/admin/status-badge";
@@ -13,8 +15,10 @@ import { formatInNZT } from "@/lib/timezone";
 import { cn } from "@/lib/utils";
 import {
   BATCH_SCOPES,
+  countWithShifts,
   describeBytes,
   describeDuration,
+  MAX_MIN_SHIFTS,
   RENDER_PACES,
   TYPICAL_VIDEO_BYTES,
   type BatchScope,
@@ -27,6 +31,12 @@ import type {
 import { count, plural, SCOPE_META } from "./video-state";
 
 const SIZE_PRESETS = [10, 25, 50, 100];
+
+/** Who a batch was for, such as "people without a video, with 5+ shifts". */
+const batchPhrase = (batch: Pick<BatchView, "scope" | "minShifts">) =>
+  batch.minShifts > 1
+    ? `${SCOPE_META[batch.scope].phrase}, with ${batch.minShifts}+ shifts`
+    : SCOPE_META[batch.scope].phrase;
 
 const PACE_LABEL: Record<RenderPace, string> = {
   gentle: "Gentle",
@@ -153,14 +163,19 @@ export function RenderingPanel({
           <BatchComposer
             overview={overview}
             busy={busy === "start"}
-            onStart={(scope, size) =>
+            onStart={(scope, size, minShifts) =>
               act(
                 "start",
                 () =>
                   fetchJson("/api/admin/year-in-review/batch", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ year: overview.year, scope, size }),
+                    body: JSON.stringify({
+                      year: overview.year,
+                      scope,
+                      size,
+                      minShifts,
+                    }),
                   }),
                 {
                   done: `Batch started: ${plural(size, "video", "videos")}`,
@@ -257,16 +272,33 @@ function BatchComposer({
 }: {
   readonly overview: ServedOverview;
   readonly busy: boolean;
-  readonly onStart: (scope: BatchScope, size: number) => void;
+  readonly onStart: (
+    scope: BatchScope,
+    size: number,
+    minShifts: number,
+  ) => void;
 }) {
   const id = useId();
-  const { scopeCounts, secondsPerVideo } = overview;
-  const firstAvailable =
-    BATCH_SCOPES.find((scope) => scopeCounts[scope] > 0) ?? "MISSING";
+  const { scopeShifts, secondsPerVideo } = overview;
+  // Kept as typed, so the field can be cleared on the way to a new number.
+  const [minShiftsInput, setMinShiftsInput] = useState("1");
+  const typed = Number(minShiftsInput);
+  const minShifts =
+    Number.isInteger(typed) && typed >= 1 ? Math.min(typed, MAX_MIN_SHIFTS) : 1;
+  const scopeCounts = Object.fromEntries(
+    BATCH_SCOPES.map((scope) => [
+      scope,
+      countWithShifts(scopeShifts[scope], minShifts),
+    ]),
+  ) as Record<BatchScope, number>;
+  // A kind with no one in it at all can't be picked. One the shift cut-off
+  // empties stays picked, so raising the number never switches it for you.
+  const hasAnyone = (scope: BatchScope) => scopeShifts[scope].length > 0;
+  const firstAvailable = BATCH_SCOPES.find(hasAnyone) ?? "MISSING";
   const [chosenScope, setChosenScope] = useState<BatchScope | null>(null);
   // Fall back if the chosen kind runs dry while the page is open.
   const scope =
-    chosenScope && scopeCounts[chosenScope] > 0 ? chosenScope : firstAvailable;
+    chosenScope && hasAnyone(chosenScope) ? chosenScope : firstAvailable;
   const available = scopeCounts[scope];
 
   const presets = SIZE_PRESETS.filter((preset) => preset < available);
@@ -293,14 +325,14 @@ function BatchComposer({
       className="grid gap-6 lg:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (available > 0) onStart(scope, size);
+        if (available > 0) onStart(scope, size, minShifts);
       }}
     >
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium">Make videos for</legend>
         {BATCH_SCOPES.map((option) => {
           const optionCount = scopeCounts[option];
-          const disabled = optionCount === 0;
+          const disabled = !hasAnyone(option);
           return (
             <label
               key={option}
@@ -335,6 +367,36 @@ function BatchComposer({
             </label>
           );
         })}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-3">
+          <Label htmlFor={`${id}-min-shifts`} className="font-normal">
+            Only people with at least
+          </Label>
+          <Input
+            id={`${id}-min-shifts`}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_MIN_SHIFTS}
+            step={1}
+            value={minShiftsInput}
+            onChange={(event) => setMinShiftsInput(event.target.value)}
+            onBlur={() => setMinShiftsInput(String(minShifts))}
+            aria-describedby={`${id}-min-shifts-hint`}
+            data-testid="year-in-review-batch-min-shifts"
+            className="h-9 w-20 tabular-nums"
+          />
+          <span className="text-sm">
+            {minShifts === 1 ? "shift" : "shifts"} in {overview.year}
+          </span>
+          <p
+            id={`${id}-min-shifts-hint`}
+            className="w-full text-sm text-muted-foreground"
+          >
+            {minShifts === 1
+              ? "Everyone with a video did at least 1. Raise it to make the regulars' videos first, or only theirs."
+              : `The counts above only include people with ${minShifts} or more shifts.`}
+          </p>
+        </div>
       </fieldset>
 
       <div className="flex flex-col gap-4">
@@ -367,7 +429,9 @@ function BatchComposer({
 
         <p className="text-sm text-muted-foreground">
           {available === 0
-            ? "Every video is made and up to date. There's nothing for a batch to do."
+            ? minShifts > 1 && scopeShifts[scope].length > 0
+              ? `No one left here did ${minShifts} or more shifts. Lower the number to include more people.`
+              : "Every video is made and up to date. There's nothing for a batch to do."
             : `${
                 secondsPerVideo
                   ? `${plural(size, "video takes", "videos take")} ${describeDuration(size * secondsPerVideo)}, going by recent ones,`
@@ -417,7 +481,7 @@ function BatchMonitor({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <h3 className="flex flex-wrap items-center gap-2 font-sans font-medium">
-            Batch of {count(batch.size)}: {SCOPE_META[batch.scope].phrase}
+            Batch of {count(batch.size)}: {batchPhrase(batch)}
             {paused && (
               <StatusBadge tone="pending">
                 <Pause aria-hidden />
@@ -577,8 +641,8 @@ function RecentBatches({ batches }: { readonly batches: BatchView[] }) {
                   </span>
                 )}{" "}
                 <span className="text-muted-foreground">
-                  of {count(batch.size)} ({SCOPE_META[batch.scope].phrase},{" "}
-                  {batch.year}){batch.cancelledAt ? ", stopped early" : ""}
+                  of {count(batch.size)} ({batchPhrase(batch)}, {batch.year})
+                  {batch.cancelledAt ? ", stopped early" : ""}
                 </span>
               </span>
               <span className="text-muted-foreground">

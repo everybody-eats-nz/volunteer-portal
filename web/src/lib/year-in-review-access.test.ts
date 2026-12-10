@@ -106,4 +106,49 @@ describe("resolveVideoRequest", () => {
     expect(target).toBeInstanceOf(NextResponse);
     expect((target as NextResponse).status).toBe(401);
   });
+
+  describe("tracked, for the admin page's engagement numbers", () => {
+    it("counts a volunteer's own video once it's out", async () => {
+      signedInAs("VOLUNTEER");
+      expect(await resolveVideoRequest(request())).toMatchObject({
+        tracked: true,
+        platform: "WEB",
+      });
+    });
+
+    it("counts the app as the app", async () => {
+      getMobileUser.mockResolvedValue({
+        id: "VOLUNTEER-1",
+        role: "VOLUNTEER",
+        email: "v@example.test",
+      });
+      expect(await resolveVideoRequest(request())).toMatchObject({
+        userId: "VOLUNTEER-1",
+        tracked: true,
+        platform: "APP",
+      });
+    });
+
+    it("leaves out an admin's preview before release", async () => {
+      signedInAs("ADMIN");
+      getYearInReviewSettings.mockResolvedValue({ enabled: false, year });
+      expect(await resolveVideoRequest(request())).toMatchObject({
+        tracked: false,
+      });
+    });
+
+    it("leaves out an admin watching someone else's video", async () => {
+      signedInAs("ADMIN");
+      expect(
+        await resolveVideoRequest(request("?userId=someone-else")),
+      ).toMatchObject({ tracked: false });
+    });
+
+    it("leaves out an admin's own video for another year", async () => {
+      signedInAs("ADMIN");
+      expect(
+        await resolveVideoRequest(request(`?year=${year - 1}`)),
+      ).toMatchObject({ tracked: false });
+    });
+  });
 });

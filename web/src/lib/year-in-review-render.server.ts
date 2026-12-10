@@ -258,7 +258,8 @@ export function getOpenBatch(): Promise<YearInReviewBatch | null> {
 }
 
 /**
- * Starts a batch of up to `size` videos for `year`. Nothing is queued here:
+ * Starts a batch of up to `size` videos for `year`, for people with at least
+ * `minShifts` shifts that year. Nothing is queued here:
  * the render loop takes people into the batch one at a time. Returns null
  * when a batch is already open, since batches run one at a time. Call
  * {@link drainRenderQueue} afterwards.
@@ -267,6 +268,7 @@ export async function startBatch(input: {
   year: number;
   scope: BatchScope;
   size: number;
+  minShifts: number;
   adminId: string;
 }): Promise<YearInReviewBatch | null> {
   return prisma.$transaction(async (tx) => {
@@ -282,6 +284,7 @@ export async function startBatch(input: {
         year: input.year,
         scope: input.scope,
         size: input.size,
+        minShifts: input.minShifts,
         createdById: input.adminId,
       },
     });
@@ -383,6 +386,7 @@ async function takeNextBatchVideo(): Promise<YearInReviewVideo | null> {
       new Map(videos.map((v) => [v.userId, v])),
       VIDEO_DESIGN,
       batch.createdAt,
+      batch.minShifts,
     );
     if (!userId) {
       // Fewer people than were asked for: the batch is as big as it got.

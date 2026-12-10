@@ -9,6 +9,7 @@ import {
   getServedOverview,
   listServedPeople,
 } from "@/lib/year-in-review-admin.server";
+import { getServedEngagement } from "@/lib/year-in-review-engagement.server";
 import { VIDEO_STATES, type VideoState } from "@/lib/year-in-review-batch";
 import {
   getYearInReviewSettings,
@@ -42,8 +43,9 @@ export default async function YearInReviewAdminPage({
   };
 
   const settings = await getYearInReviewSettings();
-  const [overview, people] = await Promise.all([
+  const [overview, engagement, people] = await Promise.all([
     getServedOverview(settings.year),
+    getServedEngagement(settings.year),
     listServedPeople({ year: settings.year, ...filter }),
   ]);
 
@@ -56,6 +58,7 @@ export default async function YearInReviewAdminPage({
         <ServedAdmin
           initialSettings={settings}
           initialOverview={overview}
+          initialEngagement={engagement}
           initialPeople={people}
           initialFilter={{ ...filter, page: people.page }}
           years={selectableYears()}

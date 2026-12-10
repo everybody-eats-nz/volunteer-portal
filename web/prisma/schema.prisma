@@ -186,6 +186,7 @@ model User {
   // Year in mahi videos rendered for them, one per year.
   yearInReviewVideos YearInReviewVideo[]
   yearInReviewBatches YearInReviewBatch[] @relation("YearInReviewBatchCreator")
+  yearInReviewEvents YearInReviewEvent[]
 
   // Shift applications this admin approved, waitlisted or declined
   respondedSignups Signup[] @relation("SignupResponder")
@@ -1813,6 +1814,8 @@ model YearInReviewBatch {
   // How many videos were asked for. Lowered to `started` if the batch runs
   // out of people first.
   size        Int
+  // Only people with at least this many completed shifts that year.
+  minShifts   Int                    @default(1)
   // Videos handed to the renderer so far, and how they ended.
   started     Int                    @default(0)
   ready       Int                    @default(0)
@@ -1829,6 +1832,45 @@ model YearInReviewBatch {
 
   // The open batch is the one with no finishedAt.
   @@index([finishedAt, createdAt])
+}
+
+// What volunteers do with their Everybody Eats, Served video, for the
+// "How it's landing" numbers on /admin/year-in-review. Only recorded for the
+// owner of the video, once the year is released: admin previews and admins
+// watching someone else's video never count. See
+// lib/year-in-review-engagement.server.ts.
+model YearInReviewEvent {
+  id       String                  @id @default(cuid())
+  userId   String
+  year     Int
+  kind     YearInReviewEventKind
+  platform YearInReviewPlatform
+  createdAt DateTime               @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // The admin page reads a whole year's events at once.
+  @@index([year, createdAt])
+  // Deleting a user removes their events.
+  @@index([userId, year])
+}
+
+enum YearInReviewEventKind {
+  // Opened the page (web) or the screen (app) with their video on it.
+  OPENED
+  // Started the video playing.
+  PLAYED
+  // Watched it to the end.
+  FINISHED
+  // Saved the MP4 from the web page.
+  DOWNLOADED
+  // Shared the MP4: the web share sheet, or the app's Save or share.
+  SHARED
+}
+
+enum YearInReviewPlatform {
+  WEB
+  APP
 }
 
 // What a shift deletion removed, kept so an admin can put it back. One row per

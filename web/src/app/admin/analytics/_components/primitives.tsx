@@ -44,10 +44,14 @@ const LazyApexChart = dynamic(() => import("react-apexcharts"), {
 export function ApexChart(props: ComponentProps<typeof LazyApexChart>) {
   const { height = 300 } = props;
   const minHeight = typeof height === "number" ? height : undefined;
+  // ApexCharts keeps the tooltip theme it was drawn with when its options
+  // change, so switching between light and dark left a light tooltip with the
+  // page's light dark-mode text on it, unreadable. A new mode draws afresh.
+  const mode = props.options?.tooltip?.theme ?? props.options?.theme?.mode;
   return (
     <div style={{ minHeight: height }}>
       <ChartErrorBoundary height={minHeight} compact={(minHeight ?? 300) < 120}>
-        <LazyApexChart {...props} />
+        <LazyApexChart key={String(mode)} {...props} />
       </ChartErrorBoundary>
     </div>
   );
@@ -93,7 +97,9 @@ export class ChartErrorBoundary extends Component<
         style={{ height: this.props.height ?? 260 }}
       >
         <AlertTriangle className="h-5 w-5 text-muted-foreground" aria-hidden />
-        <p className="text-sm font-medium">This chart couldn&rsquo;t be drawn</p>
+        <p className="text-sm font-medium">
+          This chart couldn&rsquo;t be drawn
+        </p>
         <p className="max-w-xs text-sm text-muted-foreground">
           The rest of the page is unaffected. Try drawing it again, or reload
           the page if it keeps failing.
@@ -190,7 +196,7 @@ export function ChartCard({
       className={cn(
         "group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card",
         "shadow-sm transition-shadow hover:shadow-md",
-        className
+        className,
       )}
     >
       <header className="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
@@ -205,7 +211,9 @@ export function ChartCard({
             />
           )}
         </h3>
-        {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+        {action && (
+          <div className="flex shrink-0 items-center gap-2">{action}</div>
+        )}
       </header>
       <div className={cn("flex-1 px-2 pb-3", bodyClassName)}>
         <ChartErrorBoundary>{children}</ChartErrorBoundary>
@@ -231,7 +239,7 @@ export function ChartIcon({
     <span
       className={cn(
         "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted/60",
-        accent
+        accent,
       )}
     >
       <Icon className="h-4 w-4" />
@@ -295,7 +303,7 @@ export function DeltaBadge({
       <span
         className={cn(
           "inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground",
-          className
+          className,
         )}
       >
         <Minus className="h-3 w-3" />
@@ -312,7 +320,7 @@ export function DeltaBadge({
         positive
           ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
           : "bg-red-500/10 text-red-600 dark:text-red-400",
-        className
+        className,
       )}
     >
       {positive ? (
@@ -321,8 +329,7 @@ export function DeltaBadge({
         <ArrowDownRight className="h-3 w-3" />
       )}
       {positive ? "+" : ""}
-      {percent}%
-      <span className="font-normal opacity-70">{suffix}</span>
+      {percent}%<span className="font-normal opacity-70">{suffix}</span>
     </span>
   );
 }
@@ -349,9 +356,7 @@ export function ChartEmpty({
     >
       <BarChart3 className="h-5 w-5 text-muted-foreground/70" aria-hidden />
       <p className="text-sm font-medium text-muted-foreground">{message}</p>
-      {hint && (
-        <p className="max-w-xs text-xs text-muted-foreground">{hint}</p>
-      )}
+      {hint && <p className="max-w-xs text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -390,7 +395,7 @@ export function SegmentedControl<T extends string>({
               size === "lg" && "h-[38px] px-3.5 text-sm",
               active
                 ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {opt.label}

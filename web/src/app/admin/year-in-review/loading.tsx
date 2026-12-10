@@ -22,6 +22,17 @@ export default function YearInReviewAdminLoading() {
           <Skeleton className="h-9 w-56 rounded-full" />
         </div>
       </SkeletonCard>
+      {/* How it's landing */}
+      <SkeletonCard className="flex flex-col gap-6 py-6">
+        <div className="space-y-4 px-6">
+          <Skeleton className="h-6 w-44" />
+          <Skeleton className="h-12 w-80 max-w-full" />
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <Skeleton className="h-56 w-full rounded-xl" />
+            <Skeleton className="h-56 w-full rounded-xl" />
+          </div>
+        </div>
+      </SkeletonCard>
       {/* Making the videos */}
       <SkeletonCard className="flex flex-col gap-6 py-6">
         <SkeletonCardHeader titleWidth="w-48" />

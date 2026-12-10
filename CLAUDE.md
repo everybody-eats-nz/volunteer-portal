@@ -246,7 +246,8 @@ SSE (Server-Sent Events) for real-time notifications — utilities in `src/lib/s
 - **Survey** / **SurveyAssignment** / **SurveyToken** / **SurveyResponse** — Full survey system with triggers
 
 **Everybody Eats, Served**:
-- **YearInReviewVideo** / **YearInReviewBatch** - One rendered video per person per year, and the batches managers make them in from `/admin/year-in-review`. A single in-process loop renders one video at a time, held to some of the server's cores and at low CPU priority; a video someone asks for always goes before batch work (`src/lib/year-in-review-render.server.ts`, rules in `src/lib/year-in-review-batch.ts`)
+- **YearInReviewVideo** / **YearInReviewBatch** - One rendered video per person per year, and the batches managers make them in from `/admin/year-in-review` (optionally only for people with at least `minShifts` shifts). A single in-process loop renders one video at a time, held to some of the server's cores and at low CPU priority; a video someone asks for always goes before batch work (`src/lib/year-in-review-render.server.ts`, rules in `src/lib/year-in-review-batch.ts`)
+- **YearInReviewEvent** - What volunteers do with their own video once it's released (opened, played, finished, downloaded, shared; web or app), behind the "How it's landing" numbers on the admin page. Record only through `src/lib/year-in-review-engagement.server.ts`
 
 **Key Enums**: `Role`, `DayReportType`, `SignupStatus`, `VolunteerGrade`, `NotificationType`, `AchievementCategory`, `FriendshipStatus`, `Frequency`, `CriteriaLogic`, `ResourceType`, `ResourceCategory`, `SurveyTriggerType`
 
