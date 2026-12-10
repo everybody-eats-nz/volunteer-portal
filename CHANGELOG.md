@@ -1,3 +1,9 @@
+## [0.222.0] - 2026-12-10
+
+### Changes
+- feat(year-in-review): show how Everybody Eats, Served is landing ([#1479](https://github.com/everybody-eats-nz/volunteer-portal/pull/1479)) by @malinmalliyawadu
+
+
 ## [0.221.0] - 2026-12-09
 
 ### Changes
