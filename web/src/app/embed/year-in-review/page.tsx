@@ -52,8 +52,8 @@ async function EmbedContent() {
   if (!data) {
     return (
       <Message>
-        No shifts in {settings.year} yet. Once you&apos;ve done one, we&apos;ll
-        serve up your year here.
+        No shifts in {settings.year} yet. Once you&apos;ve done one,
+        we&apos;ll serve up your year here.
       </Message>
     );
   }

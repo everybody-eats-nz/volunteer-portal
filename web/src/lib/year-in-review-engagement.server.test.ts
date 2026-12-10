@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import {
   createEventToken,
+  EVENT_TOKEN_TTL_MS,
   isTracked,
   readEventToken,
 } from "./year-in-review-engagement.server";
@@ -21,6 +22,15 @@ describe("event tokens", () => {
       JSON.stringify({ u: "someone-else", y: 2026, p: "APP" }),
     ).toString("base64url");
     expect(readEventToken(`${forged}.${signature}`)).toBeNull();
+  });
+
+  it("stops working once it has expired", () => {
+    const issued = new Date("2026-12-10T00:00:00Z");
+    const token = createEventToken(target, issued);
+    const justBefore = new Date(issued.getTime() + EVENT_TOKEN_TTL_MS - 1);
+    const justAfter = new Date(issued.getTime() + EVENT_TOKEN_TTL_MS);
+    expect(readEventToken(token, justBefore)).toEqual(target);
+    expect(readEventToken(token, justAfter)).toBeNull();
   });
 
   it("turns away anything that isn't a token", () => {

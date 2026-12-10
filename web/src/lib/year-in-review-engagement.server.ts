@@ -57,16 +57,34 @@ const sign = (payload: string) =>
     .update(payload)
     .digest("base64url");
 
+/**
+ * How long a page's token reports for. Each page load gets a fresh one, so
+ * this only has to outlast a page left open; a token that leaks stops
+ * working soon after.
+ */
+export const EVENT_TOKEN_TTL_MS = 2 * 24 * 60 * 60 * 1000;
+
 /** Lets the browser showing this person's video report what they do with it. */
-export function createEventToken({ userId, year, platform }: Tracked): string {
+export function createEventToken(
+  { userId, year, platform }: Tracked,
+  now: Date = new Date(),
+): string {
   const payload = Buffer.from(
-    JSON.stringify({ u: userId, y: year, p: platform }),
+    JSON.stringify({
+      u: userId,
+      y: year,
+      p: platform,
+      e: now.getTime() + EVENT_TOKEN_TTL_MS,
+    }),
   ).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
 
-/** Who a token is for, or null if it wasn't signed here. */
-export function readEventToken(token: unknown): Tracked | null {
+/** Who a token is for, or null if it wasn't signed here or has expired. */
+export function readEventToken(
+  token: unknown,
+  now: Date = new Date(),
+): Tracked | null {
   if (typeof token !== "string") return null;
   const [payload, signature, extra] = token.split(".");
   if (!payload || !signature || extra !== undefined) return null;
@@ -76,13 +94,15 @@ export function readEventToken(token: unknown): Tracked | null {
     return null;
   }
   try {
-    const { u, y, p } = JSON.parse(
+    const { u, y, p, e } = JSON.parse(
       Buffer.from(payload, "base64url").toString(),
     );
     if (
       typeof u !== "string" ||
       !Number.isInteger(y) ||
-      (p !== "WEB" && p !== "APP")
+      (p !== "WEB" && p !== "APP") ||
+      typeof e !== "number" ||
+      e <= now.getTime()
     ) {
       return null;
     }

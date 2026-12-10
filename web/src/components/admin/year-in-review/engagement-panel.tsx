@@ -301,7 +301,7 @@ function Facts({ engagement }: { readonly engagement: ServedEngagement }) {
     {
       term: "Shared",
       value: count(shared),
-      detail: `${plural(downloaded, "person", "people")} downloaded it from the web page`,
+      detail: `Including the app's Save or share. ${plural(downloaded, "person", "people")} downloaded it from the web page`,
     },
   ];
   return (

@@ -1851,6 +1851,8 @@ model YearInReviewEvent {
 
   // The admin page reads a whole year's events at once.
   @@index([year, createdAt])
+  // Deleting a user removes their events.
+  @@index([userId, year])
 }
 
 enum YearInReviewEventKind {

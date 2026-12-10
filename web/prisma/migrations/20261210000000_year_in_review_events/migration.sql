@@ -19,5 +19,8 @@ CREATE TABLE "YearInReviewEvent" (
 -- CreateIndex
 CREATE INDEX "YearInReviewEvent_year_createdAt_idx" ON "YearInReviewEvent"("year", "createdAt");
 
+-- CreateIndex
+CREATE INDEX "YearInReviewEvent_userId_year_idx" ON "YearInReviewEvent"("userId", "year");
+
 -- AddForeignKey
 ALTER TABLE "YearInReviewEvent" ADD CONSTRAINT "YearInReviewEvent_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
