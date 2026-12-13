@@ -12,6 +12,7 @@ export default defineConfig({
       "lib/**/*.test.ts",
       "components/**/*.test.tsx",
       "modules/**/*.test.ts",
+      "scripts/**/*.test.mjs",
     ],
     exclude: [
       "**/node_modules/**",
