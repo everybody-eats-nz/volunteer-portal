@@ -77,6 +77,17 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for the complete reference. Key highlight
 
 The mobile app consumes the web app's REST API. Configure the API base URL in `lib/api.ts`.
 
+Build-time variables (`EXPO_PUBLIC_*`) live in `eas.json`, one set per build profile. Any variable the app reads must be in every profile; a unit test checks this.
+
+## 🚢 Publishing updates
+
+```bash
+npm run update          # over-the-air update to production
+npm run update:preview  # over-the-air update to preview
+```
+
+Always use these scripts, never `eas update` directly. `eas update` does not read the variables in `eas.json`, and picking an environment at its prompt does not load them either. An update published without them has no Google client IDs or PostHog key. The scripts pass the profile's variables through, ignore local `.env` files, and stop if any are missing, so they work the same from any checkout or worktree.
+
 ## 📚 Learn More
 
 - 📖 [Expo Documentation](https://docs.expo.dev/) — Guides and API reference
