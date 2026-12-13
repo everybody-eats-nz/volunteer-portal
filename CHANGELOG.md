@@ -1,3 +1,9 @@
+## [0.222.2] - 2026-12-13
+
+### Changes
+- chore(deps): bump protobufjs from 7.6.5 to 7.6.6 in /web ([#1480](https://github.com/everybody-eats-nz/volunteer-portal/pull/1480)) by @dependabot[bot]
+
+
 ## [0.222.1] - 2026-12-13
 
 ### Changes
