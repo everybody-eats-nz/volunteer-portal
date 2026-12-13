@@ -77,9 +77,11 @@ See [STYLE_GUIDE.md](./STYLE_GUIDE.md) for the complete reference. Key highlight
 
 The mobile app consumes the web app's REST API. Configure the API base URL in `lib/api.ts`.
 
-Build-time variables (`EXPO_PUBLIC_*`) live in `eas.json`, one set per build profile. Any variable the app reads must be in every profile; a unit test checks this.
+Build-time variables (`EXPO_PUBLIC_*`) live in `eas.json`, one set per build profile. Any variable the app reads must be in every profile, optional ones included; a unit test checks this, and updates will not publish without them.
 
 ## 🚢 Publishing updates
+
+Needs the EAS CLI (`npm install -g eas-cli`) and an `eas login`.
 
 ```bash
 npm run update          # over-the-air update to production

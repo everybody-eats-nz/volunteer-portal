@@ -11,7 +11,11 @@ const SOURCE_DIRS = [
   "modules",
 ];
 
-/** The EXPO_PUBLIC_* names a source file reads, ignoring commented-out lines. */
+/**
+ * The EXPO_PUBLIC_* names a source file reads, ignoring commented-out lines.
+ * Looks only for `process.env.NAME`, because that is the only form Expo
+ * replaces with a value in the bundle.
+ */
 export function publicEnvNames(source) {
   return source
     .split("\n")

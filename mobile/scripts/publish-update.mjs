@@ -49,13 +49,17 @@ const result = spawnSync(
       ...env,
       // Local .env files must not decide what goes to volunteers.
       EXPO_NO_DOTENV: "1",
-      // The variables come from eas.json, not from an EAS environment.
+      // The variables come from eas.json, not from an EAS environment. This is
+      // eas-cli's own switch for that check (undocumented, present in 26.0.0
+      // and 28.3.1). Without it the CLI asks for an environment first.
       EAS_UPDATE_SKIP_ENVIRONMENT_CHECK: "1",
     },
   }
 );
 
-if (result.error) {
+if (result.error?.code === "ENOENT") {
+  console.error("eas was not found. Install it with: npm install -g eas-cli");
+} else if (result.error) {
   console.error(`Could not run eas: ${result.error.message}`);
 }
 process.exit(result.status ?? 1);
