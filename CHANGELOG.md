@@ -1,3 +1,9 @@
+## [0.222.3] - 2026-12-13
+
+### Changes
+- chore(deps): bump css-what from 8.0.0 to 8.1.0 in /web ([#1485](https://github.com/everybody-eats-nz/volunteer-portal/pull/1485)) by @dependabot[bot]
+
+
 ## [0.222.2] - 2026-12-13
 
 ### Changes
