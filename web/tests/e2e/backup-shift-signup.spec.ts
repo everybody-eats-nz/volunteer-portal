@@ -13,7 +13,7 @@ import {
 import { loginAsVolunteer, loginAsAdmin } from "./helpers/auth";
 import { randomUUID } from "crypto";
 import { nowInNZT } from "@/lib/timezone";
-import { Page } from "@playwright/test";
+import { Locator, Page } from "@playwright/test";
 
 test.describe.configure({ timeout: 60_000 });
 test.describe("Backup Shift Signup Feature", () => {
@@ -228,6 +228,30 @@ test.describe("Backup Shift Signup Feature", () => {
     expect(response.ok(), await response.text()).toBeTruthy();
   }
 
+  /**
+   * Opens the move dialog from a shift card and returns its shift picker once
+   * the picker is ready.
+   *
+   * The dialog opens on click, but "Move to" and the picker only render after
+   * /api/admin/shifts/available answers. Until then the dialog shows "No other
+   * shifts that day". On a cold `next dev` server, the first request to that
+   * route compiles it on demand. In CI, that has taken longer than
+   * clickUntilVisible's 15s budget. Waiting on "Move to" inside
+   * clickUntilVisible also re-clicked a trigger that the open dialog's
+   * overlay covers. So wait in two steps: click until the dialog opens
+   * (the click controls that), then wait longer for the picker (the
+   * network controls that).
+   */
+  async function openMoveDialog(page: Page, shiftCard: Locator) {
+    await clickUntilVisible(
+      shiftCard.getByTestId(/-move-button$/).first(),
+      page.getByTestId(/-move-dialog$/)
+    );
+    const shiftSelector = page.getByTestId(/-move-shift-select$/);
+    await expect(shiftSelector).toBeVisible({ timeout: 30_000 });
+    return shiftSelector;
+  }
+
   test("volunteer can select multiple backup shift preferences", async ({
     page,
   }) => {
@@ -328,35 +352,15 @@ test.describe("Backup Shift Signup Feature", () => {
     ).first();
     await expect(primaryShiftCard).toBeVisible({ timeout: 15000 });
 
-    // Dialog should open - wait for available shifts to load
-    await clickUntilVisible(
-      primaryShiftCard.getByTestId(/-move-button/).first(),
-      page.getByText("Move to", { exact: true })
-    );
-
-    // Wait for shifts to load in the dropdown
-    await page.waitForTimeout(1000);
-
-    // Click the shift selector trigger (Select component)
-    const shiftSelector = page.locator('[data-testid$="-move-shift-select"]').first();
-    await expect(shiftSelector).toBeVisible();
+    const shiftSelector = await openMoveDialog(page, primaryShiftCard);
     await shiftSelector.click();
-    await page.waitForTimeout(500);
 
-    // Should see backup shifts (FOH and Dishwasher) as options
-    const fohOption = page
-      .getByRole("option")
-      .filter({ hasText: "FOH Set-Up & Service" });
-    const dishwasherOption = page
-      .getByRole("option")
-      .filter({ hasText: "Dishwasher" });
-
-    // Check if at least one backup shift is visible
-    const hasFoh = (await fohOption.count()) > 0;
-    const hasDishwasher = (await dishwasherOption.count()) > 0;
-
-    // At least one backup shift should be available
-    expect(hasFoh || hasDishwasher).toBeTruthy();
+    // Both shifts the volunteer nominated are offered, badged as backup choices
+    for (const backupShiftId of [backupShift1Id, backupShift2Id]) {
+      const option = page.getByTestId(`move-target-option-${backupShiftId}`);
+      await expect(option).toBeVisible();
+      await expect(option).toContainText("Backup choice");
+    }
   });
 
   test("moving pending volunteer changes status to confirmed", async ({
@@ -381,18 +385,8 @@ test.describe("Backup Shift Signup Feature", () => {
     ).first();
     await expect(primaryShiftCard).toBeVisible({ timeout: 15000 });
 
-    // Wait for dialog and available shifts to load
-    await clickUntilVisible(
-      primaryShiftCard.getByTestId(/-move-button/).first(),
-      page.getByText("Move to", { exact: true })
-    );
-    await page.waitForTimeout(1000);
-
-    // Click the shift selector
-    const shiftSelector = page.locator('[data-testid$="-move-shift-select"]').first();
-    await expect(shiftSelector).toBeVisible();
+    const shiftSelector = await openMoveDialog(page, primaryShiftCard);
     await shiftSelector.click();
-    await page.waitForTimeout(500);
 
     // Select FOH shift
     const fohOption = page
