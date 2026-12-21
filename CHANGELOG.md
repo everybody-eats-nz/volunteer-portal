@@ -1,3 +1,9 @@
+## [0.222.7] - 2026-12-21
+
+### Changes
+- chore(deps-dev): bump vite from 8.3.4 to 8.4.4 in /web ([#1487](https://github.com/everybody-eats-nz/volunteer-portal/pull/1487)) by @dependabot[bot]
+
+
 ## [0.222.6] - 2026-12-21
 
 ### Changes
