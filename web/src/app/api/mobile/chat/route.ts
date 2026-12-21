@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { streamText } from "ai";
+import { createTextStreamResponse, streamText, toTextStream } from "ai";
 import { openrouter } from "@openrouter/ai-sdk-provider";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -96,19 +96,17 @@ export async function POST(request: Request) {
 
     const result = streamText({
       model: openrouter(modelId),
-      messages: [
-        ...buildChatSystemMessages(staticCtx, volunteerContext),
-        ...messages,
-      ],
-      experimental_telemetry: {
-        isEnabled: true,
+      instructions: buildChatSystemMessages(staticCtx, volunteerContext),
+      messages,
+      runtimeContext: { posthog_distinct_id: auth.userId },
+      telemetry: {
         functionId: "mobile-chat",
-        metadata: { posthog_distinct_id: auth.userId },
+        includeRuntimeContext: { posthog_distinct_id: true },
       },
       onError: ({ error }) => {
         console.error("[mobile-chat] streamText error:", error);
       },
-      onFinish: async ({ text }) => {
+      onEnd: async ({ text }) => {
         try {
           await prisma.chatLog.create({
             data: {
@@ -126,10 +124,12 @@ export async function POST(request: Request) {
     });
 
     // Keep generating server-side even if the app disconnects mid-stream, so
-    // onFinish always runs and the ChatLog is never silently dropped.
+    // onEnd always runs and the ChatLog is never silently dropped.
     result.consumeStream();
 
-    return result.toTextStreamResponse();
+    return createTextStreamResponse({
+      stream: toTextStream({ stream: result.stream }),
+    });
   } catch (error) {
     console.error("Chat API error:", error);
     return NextResponse.json(

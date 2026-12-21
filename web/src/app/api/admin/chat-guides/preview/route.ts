@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { streamText } from "ai";
+import { createTextStreamResponse, streamText, toTextStream } from "ai";
 import { openrouter } from "@openrouter/ai-sdk-provider";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
@@ -66,21 +66,21 @@ export async function POST(request: Request) {
 
     const result = streamText({
       model: openrouter(modelId),
-      messages: [
-        ...buildChatSystemMessages(staticCtx, volunteerContext),
-        ...messages,
-      ],
-      experimental_telemetry: {
-        isEnabled: true,
+      instructions: buildChatSystemMessages(staticCtx, volunteerContext),
+      messages,
+      runtimeContext: { posthog_distinct_id: session.user.id },
+      telemetry: {
         functionId: "chat-guides-preview",
-        metadata: { posthog_distinct_id: session.user.id },
+        includeRuntimeContext: { posthog_distinct_id: true },
       },
       onError: ({ error }) => {
         console.error("[chat-preview] streamText error:", error);
       },
     });
 
-    return result.toTextStreamResponse();
+    return createTextStreamResponse({
+      stream: toTextStream({ stream: result.stream }),
+    });
   } catch (error) {
     console.error("Chat preview error:", error);
     return NextResponse.json(
