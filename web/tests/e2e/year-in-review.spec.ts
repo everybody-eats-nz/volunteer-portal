@@ -54,6 +54,22 @@ test.describe("Everybody Eats, Served", () => {
     expect(response.ok()).toBe(true);
   }
 
+  /**
+   * Confirms the release dialog and waits for the save to land. The admin
+   * page shows the new state as soon as it's confirmed, before the save comes
+   * back, so the page alone can't say it's done. Signing in as someone else
+   * straight after leaves the page and can cancel a save still in flight.
+   */
+  async function confirmRelease(page: Page) {
+    const saved = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/admin/year-in-review" &&
+        response.request().method() === "PUT",
+    );
+    await page.getByTestId("year-in-review-release-confirm").click();
+    expect((await saved).ok()).toBe(true);
+  }
+
   async function asAdmin<T>(
     browser: Browser,
     run: (page: Page) => Promise<T>,
@@ -142,7 +158,7 @@ test.describe("Everybody Eats, Served", () => {
     await page.getByTestId("year-in-review-release-button").click();
     const dialog = page.getByTestId("year-in-review-release-dialog");
     await expect(dialog).toContainText(`Release ${year} to everyone?`);
-    await page.getByTestId("year-in-review-release-confirm").click();
+    await confirmRelease(page);
 
     await expect(
       page.getByText(`${year} is out for everyone`).first(),
@@ -175,7 +191,7 @@ test.describe("Everybody Eats, Served", () => {
     await expect(
       page.getByTestId("year-in-review-release-dialog"),
     ).toContainText(`Take ${year} down?`);
-    await page.getByTestId("year-in-review-release-confirm").click();
+    await confirmRelease(page);
 
     await expect(
       page.getByTestId("year-in-review-release-state"),
