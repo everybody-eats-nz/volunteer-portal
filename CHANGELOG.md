@@ -1,3 +1,9 @@
+## [0.222.5] - 2026-12-21
+
+### Changes
+- chore(deps): bump the production-dependencies group in /web with 9 updates ([#1489](https://github.com/everybody-eats-nz/volunteer-portal/pull/1489)) by @dependabot[bot]
+
+
 ## [0.222.4] - 2026-12-13
 
 ### Changes
