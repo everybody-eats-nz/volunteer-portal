@@ -1,3 +1,9 @@
+## [0.222.8] - 2026-12-21
+
+### Changes
+- chore(deps): upgrade to AI SDK 7 in /web ([#1490](https://github.com/everybody-eats-nz/volunteer-portal/pull/1490)) by @dependabot[bot]
+
+
 ## [0.222.7] - 2026-12-21
 
 ### Changes
