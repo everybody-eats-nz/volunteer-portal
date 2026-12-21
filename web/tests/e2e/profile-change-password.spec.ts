@@ -16,7 +16,7 @@ async function signIn(page: Parameters<typeof createTestUser>[0], email: string,
   // waitForURL("/dashboard") times out. With the cookie already set, every
   // response reuses it. (loginAsVolunteer gets this from clearSession.)
   await page.request.get("/api/auth/csrf");
-  await page.goto("/login");
+  await gotoSettled(page, "/login");
   await page.waitForLoadState("load");
   await page.getByTestId("email-input").fill(email);
   await page.getByTestId("password-input").fill(password);
