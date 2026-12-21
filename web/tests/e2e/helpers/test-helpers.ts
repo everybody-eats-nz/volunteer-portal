@@ -1,5 +1,6 @@
 import { Locator, Page, expect } from "@playwright/test";
 import { clearSession } from "./auth";
+import { gotoSettled } from "./streaming";
 
 /**
  * Locate a testid scoped to its visible instance.
@@ -125,7 +126,9 @@ export async function login(
 ): Promise<void> {
   // /login bounces an existing session to its home page, so start signed out
   await clearSession(page);
-  await page.goto("/login");
+  // Settled, not just loaded: until React clears its hidden streaming copy,
+  // every field exists twice and the locators below hit strict mode.
+  await gotoSettled(page, "/login");
   await page.getByPlaceholder("Email").fill(email);
   await page.getByPlaceholder("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();

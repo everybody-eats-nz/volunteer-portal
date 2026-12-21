@@ -1,5 +1,6 @@
 import { test, expect } from "./base";
 import type { Page } from "@playwright/test";
+import { gotoSettled } from "./helpers/streaming";
 import { createTestUser, deleteTestUsers } from "./helpers/test-helpers";
 
 const PASSWORD = "Test123456";
@@ -15,7 +16,7 @@ async function createUser(page: Page, email: string, emailVerified: boolean) {
 }
 
 async function loginViaForm(page: Page, email: string) {
-  await page.goto("/login");
+  await gotoSettled(page, "/login");
   await page.waitForLoadState("load");
 
   await page.getByTestId("email-input").fill(email);
