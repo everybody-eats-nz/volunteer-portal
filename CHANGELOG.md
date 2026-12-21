@@ -1,3 +1,9 @@
+## [0.222.9] - 2026-12-21
+
+### Changes
+- chore(deps-dev): bump vitest and @vitest/ui to 5.1.2 in /web ([#1352](https://github.com/everybody-eats-nz/volunteer-portal/pull/1352)) by @dependabot[bot]
+
+
 ## [0.222.8] - 2026-12-21
 
 ### Changes
