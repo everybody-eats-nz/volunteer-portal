@@ -1,3 +1,9 @@
+## [0.222.10] - 2026-12-21
+
+### Changes
+- fix(web): run the render resume hook after a deploy ([#1494](https://github.com/everybody-eats-nz/volunteer-portal/pull/1494)) by @malinmalliyawadu
+
+
 ## [0.222.9] - 2026-12-21
 
 ### Changes
