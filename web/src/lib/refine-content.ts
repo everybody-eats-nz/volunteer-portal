@@ -33,17 +33,17 @@ export async function refineContent(
 
   const { text } = await generateText({
     model: openrouter(modelId),
-    system: REFINE_SYSTEM_PROMPT,
+    instructions: REFINE_SYSTEM_PROMPT,
     prompt: title
       ? `Title: ${title}\n\nRaw content to refine:\n\n${content}`
       : `Raw content to refine:\n\n${content}`,
-    experimental_telemetry: {
-      isEnabled: true,
+    // Anonymous when run by the refresh cron
+    runtimeContext: options.distinctId
+      ? { posthog_distinct_id: options.distinctId }
+      : {},
+    telemetry: {
       functionId: "chat-guide-refine",
-      // Anonymous when run by the refresh cron
-      metadata: options.distinctId
-        ? { posthog_distinct_id: options.distinctId }
-        : {},
+      includeRuntimeContext: { posthog_distinct_id: true },
     },
   });
 
