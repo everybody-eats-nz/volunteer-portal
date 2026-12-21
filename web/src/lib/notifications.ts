@@ -7,6 +7,7 @@ import {
 } from "./notification-helpers";
 import { sendPushToUser, sendPushToUsers } from "./services/expo-push";
 import { offerDeadlineLabel } from "@/lib/waitlist";
+import { adminShiftHref } from "@/lib/admin-shift-links";
 
 export interface CreateNotificationParams {
   userId: string;
@@ -412,6 +413,29 @@ export async function createShiftWaitlistedNotification(
 }
 
 /**
+ * An admin put this volunteer on the waitlist. They never said they wanted to
+ * wait, so they are asked to keep the place: no place is offered to them until
+ * they do.
+ */
+export async function createWaitlistConfirmRequestNotification(
+  userId: string,
+  shiftName: string,
+  shiftDate: string,
+  shiftId: string
+) {
+  return createNotification({
+    userId,
+    type: "SHIFT_WAITLISTED",
+    title: "Keep your waitlist place?",
+    message: `The team has put you on the waitlist for ${shiftName} on ${shiftDate}. Let us know you'd still like a place, and we'll offer you one if it opens up.`,
+    // Web shows the question on /shifts/mine; mobile opens that shift, where
+    // the keep/leave buttons live.
+    actionUrl: `/shifts/mine?confirmWaitlist=${shiftId}`,
+    relatedId: shiftId,
+  });
+}
+
+/**
  * Tell a waitlisted volunteer that a place has opened up and is theirs if they
  * take it.
  *
@@ -644,7 +668,7 @@ export async function notifyManagersOfPendingSignup(
     type: "SHIFT_SIGNUP_REQUEST",
     title: "New signup to review",
     message: `${volunteerName} signed up for ${signup.shift.shiftType.name} on ${dateLabel} at ${location}`,
-    actionUrl: `/admin/shifts/${signup.shift.id}`,
+    actionUrl: adminShiftHref(signup.shift.id),
     relatedId: signup.shift.id,
   });
 }
@@ -663,6 +687,30 @@ export async function createShiftCanceledNotification(
     type: "SHIFT_CANCELED",
     title: "Shift canceled",
     message: `Your ${shiftName} shift on ${shiftDate} has been canceled by an administrator`,
+    actionUrl: `/shifts/${shiftId}`,
+    relatedId: shiftId,
+  });
+}
+
+/**
+ * Tell a volunteer the team declined their pending signup.
+ *
+ * Separate from {@link createShiftCanceledNotification} for the same reason the
+ * waitlist removal is: they never held a place, so "your shift has been
+ * canceled" describes something that didn't happen. Matches the tone of the
+ * "not needed" email that goes out alongside it.
+ */
+export async function createSignupDeclinedNotification(
+  userId: string,
+  shiftName: string,
+  shiftDate: string,
+  shiftId: string
+) {
+  return createNotification({
+    userId,
+    type: "SHIFT_CANCELED",
+    title: "Not needed this time",
+    message: `Thanks for putting your hand up for ${shiftName} on ${shiftDate}. We have all the help we need for this one, so we haven't given you a place.`,
     actionUrl: `/shifts/${shiftId}`,
     relatedId: shiftId,
   });
@@ -728,7 +776,7 @@ export async function createWaitlistRemovedNotification(
  * are intentionally not matched.
  */
 function shiftActionUrls(shiftId: string): string[] {
-  return [`/shifts/${shiftId}`, `/admin/shifts/${shiftId}`];
+  return [`/shifts/${shiftId}`, adminShiftHref(shiftId)];
 }
 
 /**

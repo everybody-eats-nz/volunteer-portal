@@ -1,6 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+import { SITE_CONTAINER } from "@/lib/site-container";
+import { isEmbedPath } from "@/lib/embed-paths";
 
 interface MainContentWrapperProps {
   children: React.ReactNode;
@@ -28,10 +31,11 @@ export function MainContentWrapper({ children }: MainContentWrapperProps) {
     return <>{children}</>;
   }
 
-  // Regular pages use the centered container
-  return (
-    <div className="max-w-6xl mx-auto px-4 py-6">
-      {children}
-    </div>
-  );
+  // Pages inside the mobile app's WebView are full-bleed.
+  if (isEmbedPath(pathname)) {
+    return <>{children}</>;
+  }
+
+  // Regular pages share the header and footer's container
+  return <div className={cn(SITE_CONTAINER, "py-6")}>{children}</div>;
 }

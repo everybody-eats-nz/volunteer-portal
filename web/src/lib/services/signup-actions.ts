@@ -2,9 +2,11 @@ import { prisma } from "@/lib/prisma";
 import {
   createShiftConfirmedNotification,
   createShiftWaitlistedNotification,
+  createWaitlistConfirmRequestNotification,
   createShiftCanceledNotification,
   createWaitlistRemovedNotification,
   createShiftFilledNotification,
+  createSignupDeclinedNotification,
 } from "@/lib/notifications";
 import { getEmailService } from "@/lib/email-service";
 import { formatInNZT } from "@/lib/timezone";
@@ -58,10 +60,34 @@ export interface SignupActionResult {
 interface ApplySignupActionOptions {
   signupId: string;
   action: SignupAction;
-  /** Send the volunteer an email on reject (mirrors web behaviour). */
+  /**
+   * Tell the volunteer about a reject: the "not needed" email plus the in-app
+   * notification and push. Off unless asked for, because the web dialog only
+   * sends it when its checkbox is ticked; the mobile route defaults it on.
+   */
   sendEmail?: boolean;
   /** Skip notifications + emails (used when cancelling past shifts). */
   skipNotification?: boolean;
+  /** The admin taking the action, recorded against application responses. */
+  actorId?: string;
+}
+
+/**
+ * The response fields for the first decision on a pending application. Later
+ * decisions (a waitlisted signup confirmed days afterwards, say) don't move
+ * the response time: the volunteer heard back the first time.
+ */
+function firstResponse(
+  signup: { respondedAt: Date | null },
+  response: "APPROVED" | "WAITLISTED" | "DECLINED",
+  actorId: string | undefined
+) {
+  if (signup.respondedAt) return {};
+  return {
+    respondedAt: new Date(),
+    respondedById: actorId ?? null,
+    response,
+  };
 }
 
 function formatNZLongDate(date: Date): string {
@@ -88,6 +114,7 @@ export async function applySignupAction({
   action,
   sendEmail,
   skipNotification,
+  actorId,
 }: ApplySignupActionOptions): Promise<SignupActionResult> {
   if (!SIGNUP_ACTIONS.includes(action)) {
     throw new SignupActionError(400, "Invalid action");
@@ -173,7 +200,10 @@ export async function applySignupAction({
     if (confirmedCount >= signup.shift.capacity && !signup.waitlistIfFull) {
       const updatedSignup = await prisma.signup.update({
         where: { id: signupId },
-        data: { status: "CANCELED" },
+        data: {
+          status: "CANCELED",
+          ...firstResponse(signup, "APPROVED", actorId),
+        },
       });
 
       try {
@@ -195,11 +225,16 @@ export async function applySignupAction({
       };
     }
 
-    // Over capacity → waitlist instead of confirming.
+    // Over capacity → waitlist instead of confirming. They said yes to
+    // waiting when they signed up, so this is not an admin-placed waitlist
+    // spot and needs no confirming.
     if (confirmedCount >= signup.shift.capacity) {
       const updatedSignup = await prisma.signup.update({
         where: { id: signupId },
-        data: { status: "WAITLISTED" },
+        data: {
+          status: "WAITLISTED",
+          ...firstResponse(signup, "APPROVED", actorId),
+        },
       });
 
       try {
@@ -221,7 +256,10 @@ export async function applySignupAction({
 
     const updatedSignup = await prisma.signup.update({
       where: { id: signupId },
-      data: { status: "CONFIRMED" },
+      data: {
+        status: "CONFIRMED",
+        ...firstResponse(signup, "APPROVED", actorId),
+      },
     });
 
     try {
@@ -247,7 +285,7 @@ export async function applySignupAction({
           to: signup.user.email,
           volunteerName,
           shiftName: signup.shift.shiftType.name,
-          shiftDate: formatInNZT(signup.shift.start, "EEEE, MMMM d, yyyy"),
+          shiftDate: formatInNZT(signup.shift.start, "EEEE d MMMM yyyy"),
           shiftTime,
           location: fullAddress,
           shiftId: signup.shift.id,
@@ -278,17 +316,15 @@ export async function applySignupAction({
   }
 
   if (action === "reject") {
-    const wasConfirmed = signup.status === "CONFIRMED";
+    // Only pending signups reach here (see the preconditions above), so no
+    // place is freed and there is nothing to offer the waitlist.
     const updatedSignup = await prisma.signup.update({
       where: { id: signupId },
-      data: { status: "CANCELED" },
+      data: {
+        status: "CANCELED",
+        ...firstResponse(signup, "DECLINED", actorId),
+      },
     });
-
-    if (wasConfirmed) {
-      offerWaitlistPlaces(signup.shiftId).catch((err) =>
-        console.error("Error offering the freed place to the waitlist:", err)
-      );
-    }
 
     if (sendEmail) {
       if (signup.user.email) {
@@ -298,7 +334,7 @@ export async function applySignupAction({
             to: signup.user.email,
             volunteerName,
             shiftName: signup.shift.shiftType.name,
-            shiftDate: formatInNZT(signup.shift.start, "EEEE, MMMM d, yyyy"),
+            shiftDate: formatInNZT(signup.shift.start, "EEEE d MMMM yyyy"),
             shiftTime,
             location: fullAddress,
           }),
@@ -310,8 +346,10 @@ export async function applySignupAction({
         });
       }
 
+      // They never held a place, so this is "not needed this time" rather
+      // than "your shift was canceled" - the same thing the email says.
       try {
-        await createShiftCanceledNotification(
+        await createSignupDeclinedNotification(
           signup.user.id,
           signup.shift.shiftType.name,
           formatNZLongDate(signup.shift.start),
@@ -337,13 +375,21 @@ export async function applySignupAction({
     // volunteer gets the same "you're on the waitlist" notification either way:
     // from their side the outcome is identical, and spelling out that a human
     // held them back would not help.
+    //
+    // The volunteer didn't choose this, so they're asked to keep the place
+    // before any opening is offered to them (`waitlistConfirmedAt`).
     const updatedSignup = await prisma.signup.update({
       where: { id: signupId },
-      data: { status: "WAITLISTED" },
+      data: {
+        status: "WAITLISTED",
+        waitlistAddedByAdminAt: new Date(),
+        waitlistConfirmedAt: null,
+        ...firstResponse(signup, "WAITLISTED", actorId),
+      },
     });
 
     try {
-      await createShiftWaitlistedNotification(
+      await createWaitlistConfirmRequestNotification(
         signup.user.id,
         signup.shift.shiftType.name,
         formatNZLongDate(signup.shift.start),
@@ -355,7 +401,7 @@ export async function applySignupAction({
 
     return {
       signup: updatedSignup,
-      message: "Moved to waitlist and volunteer notified",
+      message: "Moved to waitlist and volunteer asked to keep their place",
     };
   }
 
@@ -377,7 +423,7 @@ export async function applySignupAction({
           to: signup.user.email,
           volunteerName,
           shiftName: signup.shift.shiftType.name,
-          shiftDate: formatInNZT(signup.shift.start, "EEEE, MMMM d, yyyy"),
+          shiftDate: formatInNZT(signup.shift.start, "EEEE d MMMM yyyy"),
           shiftTime,
           location: fullAddress,
         };
@@ -464,7 +510,7 @@ export async function applySignupAction({
           to: signup.user.email,
           volunteerName,
           shiftName: signup.shift.shiftType.name,
-          shiftDate: formatInNZT(signup.shift.start, "EEEE, MMMM d, yyyy"),
+          shiftDate: formatInNZT(signup.shift.start, "EEEE d MMMM yyyy"),
           shiftTime,
           location: fullAddress,
           shiftId: signup.shift.id,
@@ -512,9 +558,11 @@ export async function applySignupAction({
       );
     }
 
+    // The email itself goes out from the no-show sweep once the shift is
+    // over, so marking someone present again in the meantime cancels it.
     const updatedSignup = await prisma.signup.update({
       where: { id: signupId },
-      data: { status: "NO_SHOW" },
+      data: { status: "NO_SHOW", noShowMarkedAt: new Date() },
     });
     return { signup: updatedSignup, message: "Volunteer marked as no show" };
   }
@@ -533,9 +581,11 @@ export async function applySignupAction({
     );
   }
 
+  // Clearing the mark stops a no-show email that hasn't gone yet. One that
+  // already went can't be recalled; the sweep never sends twice either way.
   const updatedSignup = await prisma.signup.update({
     where: { id: signupId },
-    data: { status: "CONFIRMED" },
+    data: { status: "CONFIRMED", noShowMarkedAt: null },
   });
   return { signup: updatedSignup, message: "Volunteer attendance confirmed" };
 }

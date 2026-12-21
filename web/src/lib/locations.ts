@@ -45,6 +45,20 @@ export async function getActiveLocationNames(): Promise<string[]> {
 }
 
 /**
+ * Fetch active locations with their address and pop-up flag, fresh from the
+ * database, sorted by name.
+ */
+export async function getActiveVenues(): Promise<
+  { name: string; address: string; isPopup: boolean }[]
+> {
+  return prisma.location.findMany({
+    where: { isActive: true },
+    select: { name: true, address: true, isPopup: true },
+    orderBy: { name: "asc" },
+  });
+}
+
+/**
  * Fetch the map of location name -> street address, fresh from the database.
  *
  * Includes every location (active or not) so addresses still resolve for

@@ -106,6 +106,11 @@ jobs:
           POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
           POSTHOG_PROJECT_ID: "211852"
 
+      # The Year in mahi video composition, rendered server-side by the app.
+      # Copied into the image next to the standalone build.
+      - name: Bundle Year in mahi video
+        run: npm run video:bundle
+
       # next build copies the build-time .env into .next/standalone/. Runtime
       # env is injected by Coolify, so strip it before packaging the image.
       # (.dockerignore also excludes it; this is an explicit, logged guarantee.)
@@ -160,7 +165,8 @@ jobs:
           COOLIFY_WEBHOOK_TOKEN: ${{ secrets.COOLIFY_WEBHOOK_TOKEN }}
         run: |
           if [ -n "$COOLIFY_WEBHOOK_URL" ]; then
-            curl -fsS -X GET "$COOLIFY_WEBHOOK_URL" \
+            # Coolify v4.2+ only accepts POST on /deploy (GET returns 405)
+            curl -fsS -X POST "$COOLIFY_WEBHOOK_URL" \
               -H "Authorization: Bearer $COOLIFY_WEBHOOK_TOKEN"
             echo "Coolify deploy triggered"
           else

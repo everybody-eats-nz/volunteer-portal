@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence, Variants } from "motion/react";
+import { useEntrance } from "@/hooks/use-entrance";
 import { useEffect, useRef, useState, createContext, useContext } from "react";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
@@ -77,19 +78,24 @@ import {
   Pencil,
   PartyPopper,
   Sparkles,
+  ShieldOff,
+  Hourglass,
 } from "lucide-react";
+import { needsWaitlistConfirmation } from "@/lib/waitlist";
 import { getMilestoneStatus } from "@/lib/milestone-thresholds";
 import { VolunteerActions } from "@/components/volunteer-actions";
 import { getShiftTheme } from "@/lib/shift-themes";
 import { isShiftCompleted } from "@/lib/shift-utils";
 import { DeleteShiftDialog } from "@/components/delete-shift-dialog";
-import { CustomLabelBadge } from "@/components/custom-label-badge";
+import { LabelNoteBadge } from "@/components/label-note-badge";
 import { AdminNotesDialog } from "@/components/admin-notes-dialog";
 import { calculateAge } from "@/lib/utils";
 import { AssignVolunteerDialog } from "@/components/assign-volunteer-dialog";
 import { UnregisteredVolunteerDialog } from "@/components/unregistered-volunteer-dialog";
 import { DeleteUnregisteredVolunteerButton } from "@/components/delete-unregistered-volunteer-button";
 import { getEffectiveConfirmedCount } from "@/lib/placeholder-utils";
+import { volunteerProfileHref } from "@/lib/admin-navigation";
+import { adminRosterHref } from "@/lib/admin-shift-links";
 
 
 // Layout update context for triggering masonry recalculation
@@ -107,6 +113,8 @@ interface Shift {
   location: string | null;
   capacity: number;
   notes: string | null;
+  /** Off for hand-picked special events. Missing means on. */
+  autoApprovalEnabled?: boolean;
   placeholders: Array<{
     id: string;
     name: string;
@@ -120,6 +128,9 @@ interface Shift {
     id: string;
     status: string;
     note: string | null;
+    /** Waitlisted by an admin, and whether the volunteer has kept the place. */
+    waitlistAddedByAdminAt?: Date | null;
+    waitlistConfirmedAt?: Date | null;
     backupForShiftIds: string[];
     user: {
       id: string;
@@ -151,6 +162,13 @@ interface Shift {
           color: string;
           icon: string | null;
         };
+        note?: string | null;
+        assignedAt?: Date;
+        assignedBy?: {
+          name: string | null;
+          firstName: string | null;
+          lastName: string | null;
+        } | null;
       }>;
     };
   }>;
@@ -368,12 +386,12 @@ function VolunteerStatusGroups({
                     className="flex min-w-0 items-start gap-3 rounded-lg border bg-card p-3 transition-colors duration-200 hover:bg-muted/40"
                   >
                     <Link
-                      href={`/admin/volunteers/${signup.user.id}`}
+                      href={volunteerProfileHref(signup.user.id, adminRosterHref(shift))}
                       className="flex-shrink-0"
                       data-testid={`volunteer-avatar-link-${signup.id}`}
                     >
                       <Avatar
-                        className="h-12 w-12 border-2 border-card shadow-md hover:scale-105 transition-transform ring-2 ring-border"
+                        className="h-12 w-12 border-2 border-card shadow-md motion-safe:hover:scale-105 transition-transform ring-2 ring-border"
                         data-testid={`volunteer-avatar-${signup.id}`}
                       >
                         <AvatarImage
@@ -406,7 +424,7 @@ function VolunteerStatusGroups({
                           who it is. */}
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <Link
-                          href={`/admin/volunteers/${signup.user.id}`}
+                          href={volunteerProfileHref(signup.user.id, adminRosterHref(shift))}
                           className="text-sm font-semibold text-foreground truncate flex-1 min-w-24 hover:text-primary-text transition-colors"
                           data-testid={`volunteer-name-link-${signup.id}`}
                         >
@@ -448,14 +466,12 @@ function VolunteerStatusGroups({
                           {gradeInfo.label}
                         </div>
                         {signup.user.customLabels.map((userLabel) => (
-                          <CustomLabelBadge
+                          <LabelNoteBadge
                             key={userLabel.label.id}
-                            label={{
-                              ...userLabel.label,
-                              isActive: true,
-                              createdAt: new Date(),
-                              updatedAt: new Date(),
-                            }}
+                            label={userLabel.label}
+                            note={userLabel.note}
+                            assignedAt={userLabel.assignedAt}
+                            assignedBy={userLabel.assignedBy}
                             size="sm"
                             data-testid={`volunteer-label-${signup.id}-${userLabel.label.id}`}
                           />
@@ -524,6 +540,15 @@ function VolunteerStatusGroups({
                         <div className="text-xs text-foreground/80 mt-1 p-3 bg-muted/50 border-l-2 border-primary-text/40 rounded">
                           <span className="font-semibold text-primary-text">Note: </span>
                           {signup.note}
+                        </div>
+                      )}
+                      {needsWaitlistConfirmation(signup) && (
+                        <div
+                          className="flex items-start gap-1 mt-1.5 text-xs text-muted-foreground"
+                          data-testid={`waitlist-awaiting-confirm-${signup.id}`}
+                        >
+                          <Hourglass className="mt-0.5 h-3 w-3 flex-shrink-0" aria-hidden="true" />
+                          <span>Asked to keep their place - no reply yet</span>
                         </div>
                       )}
                       {signup.backupForShiftIds && signup.backupForShiftIds.length > 0 && (
@@ -639,6 +664,7 @@ function getColumnCount() {
 }
 
 export function AnimatedShiftCards({ shifts, shiftIdToTypeName }: AnimatedShiftCardsProps) {
+  const entrance = useEntrance();
   // Only feeds the masonry effect (never the markup), so reading the window
   // during the first client render is hydration-safe and avoids a 1-column
   // layout pass before the real one.
@@ -665,7 +691,7 @@ export function AnimatedShiftCards({ shifts, shiftIdToTypeName }: AnimatedShiftC
         // effect then absolutely positions them (gap-6 = its 24px gap).
         className="relative grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3"
         style={{ minHeight: "200px" }}
-        initial="hidden"
+        initial={entrance("hidden")}
         animate="visible"
         exit="exit"
         variants={enhancedStaggerContainer}
@@ -688,7 +714,7 @@ export function AnimatedShiftCards({ shifts, shiftIdToTypeName }: AnimatedShiftC
               <motion.div
                 key={shift.id}
                 layout
-                initial="hidden"
+                initial={entrance("hidden")}
                 animate="visible"
                 exit="exit"
                 variants={createStaggerItemVariants()}
@@ -711,11 +737,20 @@ export function AnimatedShiftCards({ shifts, shiftIdToTypeName }: AnimatedShiftC
                               {shift.shiftType.name}
                             </h3>
                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                              <Clock className="h-4 w-4" />
-                              <span className="font-medium">
+                              <Clock className="h-4 w-4 shrink-0" />
+                              <span className="font-medium text-balance">
                                 {formatInNZT(shift.start, "h:mm a")} - {formatInNZT(shift.end, "h:mm a")}
                               </span>
                             </div>
+                            {shift.autoApprovalEnabled === false && (
+                              <div
+                                className="mt-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                                data-testid={`shift-auto-approval-off-${shift.id}`}
+                              >
+                                <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                Auto-approval off
+                              </div>
+                            )}
                           </div>
                         </div>
                         <div className="flex flex-col items-end gap-2">
@@ -857,7 +892,7 @@ export function AnimatedShiftCards({ shifts, shiftIdToTypeName }: AnimatedShiftC
                               shiftName={shift.shiftType.name}
                               shiftDate={formatInNZT(
                                 shift.start,
-                                "EEEE, MMMM d, yyyy"
+                                "EEEE d MMMM yyyy"
                               )}
                               hasSignups={shift.signups.length > 0}
                               signupCount={

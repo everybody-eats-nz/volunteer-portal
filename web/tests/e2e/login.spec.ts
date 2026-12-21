@@ -9,6 +9,16 @@ async function waitForPageLoad(page: Page) {
 
 test.describe("Login Page", () => {
   test.beforeEach(async ({ page }) => {
+    // Set next-auth's CSRF cookie before /login loads. With no cookie, the
+    // two /api/auth/session calls the page fires on mount each mint and set
+    // their own token. On a cold `next dev` in CI the first one is slow (its
+    // route compiles on demand) and its Set-Cookie lands after signIn has
+    // already read the other token from /api/auth/csrf. The credentials POST
+    // then fails the CSRF check, next-auth redirects to
+    // /login?callbackUrl=... with no `error` param, and the error banner
+    // never shows. With the cookie already set, every response reuses it.
+    // Same race as profile-change-password.spec.ts (#1439).
+    await page.request.get("/api/auth/csrf");
     await page.goto("/login");
     await waitForPageLoad(page);
   });
@@ -63,7 +73,7 @@ test.describe("Login Page", () => {
       // Check submit button
       const submitButton = page.getByTestId("login-submit-button");
       await expect(submitButton).toBeVisible();
-      await expect(submitButton).toContainText("Sign in with Email");
+      await expect(submitButton).toContainText("Sign in with email");
     });
 
     test("should display footer elements", async ({ page }) => {
@@ -74,7 +84,7 @@ test.describe("Login Page", () => {
       // Check register link
       const registerLink = page.getByTestId("register-link");
       await expect(registerLink).toBeVisible();
-      await expect(registerLink).toContainText("Create Volunteer Account");
+      await expect(registerLink).toContainText("Create volunteer account");
 
       // Check demo credentials section
       const demoCredentials = page.getByTestId("demo-credentials");
@@ -518,5 +528,56 @@ test.describe("Email casing", () => {
     await page.getByTestId("login-submit-button").click();
 
     await page.waitForURL("/dashboard");
+  });
+
+  test("treats % and _ in the email as literal characters, not wildcards", async ({
+    page,
+  }) => {
+    // Case-insensitive lookups compile to ILIKE, where "%" would otherwise
+    // match every account and let one request try a password against all of
+    // them.
+    const password = "Wildcard123456";
+    const email = `wild.card.${Date.now()}@example.com`;
+    const created = await page.request.post("/api/test/users", {
+      data: {
+        email,
+        password,
+        firstName: "Wild",
+        lastName: "Card",
+        role: "VOLUNTEER",
+        emailVerified: true,
+        profileCompleted: true,
+      },
+    });
+    expect(created.ok()).toBeTruthy();
+
+    const signIn = async (attempt: string) => {
+      await page.context().clearCookies();
+      const { csrfToken } = await (
+        await page.request.get("/api/auth/csrf")
+      ).json();
+      await page.request.post("/api/auth/callback/credentials", {
+        form: { csrfToken, email: attempt, password, json: "true" },
+      });
+      const session = await (
+        await page.request.get("/api/auth/session")
+      ).json();
+      return session?.user?.email ?? null;
+    };
+
+    try {
+      // Only this account has this password, so any wildcard that reached
+      // the query would sign in as it.
+      for (const pattern of ["%", "%@example.com", email.replace(/\./g, "_")]) {
+        expect(await signIn(pattern), `email "${pattern}"`).toBeNull();
+      }
+
+      // The same request with the real address does sign in.
+      expect(await signIn(email.toUpperCase())).toBe(email);
+    } finally {
+      await page.request.delete(
+        `/api/test/users?email=${encodeURIComponent(email)}`
+      );
+    }
   });
 });

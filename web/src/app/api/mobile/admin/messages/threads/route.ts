@@ -5,6 +5,7 @@ import {
   listThreadsForAdmin,
   MessagingError,
 } from "@/lib/services/messaging";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/admin/messages/threads
@@ -42,7 +43,15 @@ export async function GET(req: Request) {
       cursor,
       limit,
     });
-    return NextResponse.json({ threads });
+    return NextResponse.json({
+      threads: threads.map((t) => ({
+        ...t,
+        volunteer: {
+          ...t.volunteer,
+          profilePhotoUrl: apiPhotoUrl(t.volunteer.id, t.volunteer.profilePhotoUrl),
+        },
+      })),
+    });
   } catch (err) {
     console.error("[mobile/admin/messages/threads GET]", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });

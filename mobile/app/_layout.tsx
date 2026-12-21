@@ -29,7 +29,7 @@ import {
   getUnreadCount,
   subscribeToNotificationsUnread,
 } from '@/hooks/use-notifications';
-import { Colors } from '@/constants/theme';
+import { Colors, FontFamily, Palette } from '@/constants/theme';
 import { AchievementCelebration } from '@/components/achievement-celebration';
 import { AuthGate } from '@/components/auth-gate';
 import { OnboardingFlow } from '@/components/onboarding-flow';
@@ -206,6 +206,15 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen
+            name="friends/add"
+            options={{
+              headerShown: true,
+              headerTransparent: true,
+              headerBackTitle: 'Profile',
+              title: '',
+            }}
+          />
+          <Stack.Screen
             name="notifications"
             options={{
               headerShown: true,
@@ -220,6 +229,19 @@ export default function RootLayout() {
               headerTransparent: true,
               headerBackTitle: 'Back',
               title: '',
+            }}
+          />
+          {/* Dark header to match the video page it frames. */}
+          <Stack.Screen
+            name="year-in-review"
+            options={{
+              headerShown: true,
+              headerBackTitle: 'Back',
+              title: 'Everybody Eats, Served',
+              headerStyle: { backgroundColor: Palette.forest700 },
+              headerTintColor: Palette.cream50,
+              headerTitleStyle: { fontFamily: FontFamily.semiBold },
+              headerShadowVisible: false,
             }}
           />
           <Stack.Screen name="help/ai" options={{ headerShown: false }} />

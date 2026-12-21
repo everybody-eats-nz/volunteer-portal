@@ -1,3 +1,483 @@
+## [0.222.6] - 2026-12-21
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group across 1 directory with 6 updates ([#1492](https://github.com/everybody-eats-nz/volunteer-portal/pull/1492)) by @dependabot[bot]
+
+
+## [0.222.5] - 2026-12-21
+
+### Changes
+- chore(deps): bump the production-dependencies group in /web with 9 updates ([#1489](https://github.com/everybody-eats-nz/volunteer-portal/pull/1489)) by @dependabot[bot]
+
+
+## [0.222.4] - 2026-12-13
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group across 1 directory with 5 updates ([#1481](https://github.com/everybody-eats-nz/volunteer-portal/pull/1481)) by @dependabot[bot]
+
+
+## [0.222.3] - 2026-12-13
+
+### Changes
+- chore(deps): bump css-what from 8.0.0 to 8.1.0 in /web ([#1485](https://github.com/everybody-eats-nz/volunteer-portal/pull/1485)) by @dependabot[bot]
+
+
+## [0.222.2] - 2026-12-13
+
+### Changes
+- chore(deps): bump protobufjs from 7.6.5 to 7.6.6 in /web ([#1480](https://github.com/everybody-eats-nz/volunteer-portal/pull/1480)) by @dependabot[bot]
+
+
+## [0.222.1] - 2026-12-13
+
+### Changes
+- chore(deps): bump the production-dependencies group in /web with 11 updates ([#1482](https://github.com/everybody-eats-nz/volunteer-portal/pull/1482)) by @dependabot[bot]
+
+
+## [0.222.0] - 2026-12-10
+
+### Changes
+- feat(year-in-review): show how Everybody Eats, Served is landing ([#1479](https://github.com/everybody-eats-nz/volunteer-portal/pull/1479)) by @malinmalliyawadu
+
+
+## [0.221.0] - 2026-12-09
+
+### Changes
+- perf(year-in-review): remove the film grain from the Served video ([#1478](https://github.com/everybody-eats-nz/volunteer-portal/pull/1478)) by @malinmalliyawadu
+
+
+## [0.220.1] - 2026-12-09
+
+### Changes
+- fix(year-in-review): recover the shader backgrounds from a lost WebGL context ([#1477](https://github.com/everybody-eats-nz/volunteer-portal/pull/1477)) by @malinmalliyawadu
+
+
+## [0.220.0] - 2026-12-09
+
+### Changes
+- feat(year-in-review): redesign the Served admin page and render videos in batches ([#1476](https://github.com/everybody-eats-nz/volunteer-portal/pull/1476)) by @malinmalliyawadu
+
+
+## [0.219.0] - 2026-12-09
+
+### Changes
+- fix(year-in-review): first-tap play and full screen on iPhone ([#1475](https://github.com/everybody-eats-nz/volunteer-portal/pull/1475)) by @malinmalliyawadu
+
+
+## [0.218.0] - 2026-12-09
+
+### Changes
+- feat(year-in-review): new music bed, plated achievements and a readability pass ([#1474](https://github.com/everybody-eats-nz/volunteer-portal/pull/1474)) by @malinmalliyawadu
+
+
+## [0.217.0] - 2026-12-09
+
+### Changes
+- feat(year-in-review): show the counts behind a twin match and let admins tune it ([#1473](https://github.com/everybody-eats-nz/volunteer-portal/pull/1473)) by @malinmalliyawadu
+
+
+## [0.216.0] - 2026-12-09
+
+### Changes
+- fix(year-in-review): twin a regular with a regular, and say tīma ([#1472](https://github.com/everybody-eats-nz/volunteer-portal/pull/1472)) by @malinmalliyawadu
+
+
+## [0.215.0] - 2026-12-08
+
+### Changes
+- feat(year-in-review): open to all admins and add batch video generation ([#1471](https://github.com/everybody-eats-nz/volunteer-portal/pull/1471)) by @malinmalliyawadu
+
+
+## [0.214.2] - 2026-12-07
+
+### Changes
+- perf(year-in-review): encode at CRF 31 to keep the grainy video under 50 MB ([#1469](https://github.com/everybody-eats-nz/volunteer-portal/pull/1469)) by @malinmalliyawadu
+
+
+## [0.214.1] - 2026-12-07
+
+### Changes
+- chore(deps): align all Remotion packages on 4.0.548 ([#1467](https://github.com/everybody-eats-nz/volunteer-portal/pull/1467)) by @malinmalliyawadu
+
+
+## [0.214.0] - 2026-12-07
+
+### Changes
+- feat(year-in-review): Wrapped 2026 restyle with shader backgrounds, regulars and twin avatars ([#1468](https://github.com/everybody-eats-nz/volunteer-portal/pull/1468)) by @malinmalliyawadu
+
+
+## [0.213.6] - 2026-12-06
+
+### Changes
+- chore(deps): bump cross-spawn from 7.0.6 to 7.1.2 in /web ([#1465](https://github.com/everybody-eats-nz/volunteer-portal/pull/1465)) by @dependabot[bot]
+
+
+## [0.213.5] - 2026-12-06
+
+### Changes
+- chore(deps): bump terser from 5.51.2 to 5.51.4 in /web ([#1464](https://github.com/everybody-eats-nz/volunteer-portal/pull/1464)) by @dependabot[bot]
+
+
+## [0.213.4] - 2026-12-06
+
+### Changes
+- fix(mobile): stop shipping base64 profile photos in mobile API payloads ([#1466](https://github.com/everybody-eats-nz/volunteer-portal/pull/1466)) by @malinmalliyawadu
+
+
+## [0.213.3] - 2026-12-06
+
+### Changes
+- fix(login): read OAuth providers per request ([#1463](https://github.com/everybody-eats-nz/volunteer-portal/pull/1463)) by @malinmalliyawadu
+
+
+## [0.213.2] - 2026-12-06
+
+### Changes
+- chore(deps): bump @radix-ui/react-checkbox from 1.3.11 to 1.4.1 in /web ([#1449](https://github.com/everybody-eats-nz/volunteer-portal/pull/1449)) by @dependabot[bot]
+
+
+## [0.213.1] - 2026-12-06
+
+### Changes
+- chore(deps): bump dompurify from 3.4.17 to 3.5.1 in /web ([#1457](https://github.com/everybody-eats-nz/volunteer-portal/pull/1457)) by @dependabot[bot]
+
+
+## [0.213.0] - 2026-12-06
+
+### Changes
+- feat(auth): add Sign in with Apple on web ([#1462](https://github.com/everybody-eats-nz/volunteer-portal/pull/1462)) by @malinmalliyawadu
+
+
+## [0.212.1] - 2026-12-06
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group in /web with 5 updates ([#1459](https://github.com/everybody-eats-nz/volunteer-portal/pull/1459)) by @dependabot[bot]
+
+
+## [0.212.0] - 2026-12-06
+
+### Changes
+- feat(home): redesign landing page around an open seat at the table ([#1460](https://github.com/everybody-eats-nz/volunteer-portal/pull/1460)) by @malinmalliyawadu
+
+
+## [0.211.2] - 2026-12-04
+
+### Changes
+- fix(auth): keep login callbackUrl on this site ([#1455](https://github.com/everybody-eats-nz/volunteer-portal/pull/1455)) by @malinmalliyawadu
+
+
+## [0.211.1] - 2026-12-03
+
+### Changes
+- fix(admin): open the shift's roster from signup notifications instead of 404 ([#1454](https://github.com/everybody-eats-nz/volunteer-portal/pull/1454)) by @malinmalliyawadu
+
+
+## [0.211.0] - 2026-11-30
+
+### Changes
+- feat(admin): bulk select, bulk actions and First/Last paging for archiving ([#1453](https://github.com/everybody-eats-nz/volunteer-portal/pull/1453)) by @malinmalliyawadu
+
+
+## [0.210.1] - 2026-11-29
+
+### Changes
+- chore(deps): bump the production-dependencies group across 1 directory with 6 updates ([#1448](https://github.com/everybody-eats-nz/volunteer-portal/pull/1448)) by @dependabot[bot]
+
+
+## [0.210.0] - 2026-11-29
+
+### Changes
+- feat(shifts): add pop-up venues inline from shift creation ([#1451](https://github.com/everybody-eats-nz/volunteer-portal/pull/1451)) by @malinmalliyawadu
+
+
+## [0.209.3] - 2026-11-29
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group in /web with 3 updates ([#1447](https://github.com/everybody-eats-nz/volunteer-portal/pull/1447)) by @dependabot[bot]
+
+
+## [0.209.2] - 2026-11-26
+
+### Changes
+- feat(budget): order periods Custom, Week, Month, Year and default to Week ([#1446](https://github.com/everybody-eats-nz/volunteer-portal/pull/1446)) by @malinmalliyawadu
+
+
+## [0.209.1] - 2026-11-26
+
+### Changes
+- feat(budget): start budget tracking weeks on Sunday ([#1445](https://github.com/everybody-eats-nz/volunteer-portal/pull/1445)) by @malinmalliyawadu
+
+
+## [0.209.0] - 2026-11-26
+
+### Changes
+- feat(budget): add week, month and custom periods to budget tracking ([#1444](https://github.com/everybody-eats-nz/volunteer-portal/pull/1444)) by @malinmalliyawadu
+
+
+## [0.208.0] - 2026-11-24
+
+### Changes
+- feat: rename Year in mahi to Everybody Eats, Served ([#1443](https://github.com/everybody-eats-nz/volunteer-portal/pull/1443)) by @malinmalliyawadu
+
+
+## [0.207.2] - 2026-11-24
+
+### Changes
+- feat(shifts): show the day report below the volunteer roster ([#1442](https://github.com/everybody-eats-nz/volunteer-portal/pull/1442)) by @malinmalliyawadu
+
+
+## [0.207.1] - 2026-11-24
+
+### Changes
+- fix(events): put amount, GST and actual/estimate on one row ([#1441](https://github.com/everybody-eats-nz/volunteer-portal/pull/1441)) by @malinmalliyawadu
+
+
+## [0.207.0] - 2026-11-24
+
+### Changes
+- feat(events): record catering and any number of events per day ([#1440](https://github.com/everybody-eats-nz/volunteer-portal/pull/1440)) by @malinmalliyawadu
+
+
+## [0.206.2] - 2026-11-23
+
+### Changes
+- fix(home): make the landing page prerender instead of blocking ([#1438](https://github.com/everybody-eats-nz/volunteer-portal/pull/1438)) by @malinmalliyawadu
+
+
+## [0.206.1] - 2026-11-23
+
+### Changes
+- chore(deps): bump @radix-ui/react-switch from 1.2.6 to 1.4.1 in /web ([#1434](https://github.com/everybody-eats-nz/volunteer-portal/pull/1434)) by @dependabot[bot]
+
+
+## [0.206.0] - 2026-11-23
+
+### Changes
+- feat(events): mark event income and expense lines as estimates ([#1437](https://github.com/everybody-eats-nz/volunteer-portal/pull/1437)) by @malinmalliyawadu
+
+
+## [0.205.0] - 2026-11-23
+
+### Changes
+- feat(mobile): sort the approvals queue by shift date, soonest first ([#1436](https://github.com/everybody-eats-nz/volunteer-portal/pull/1436)) by @malinmalliyawadu
+
+
+## [0.204.7] - 2026-11-23
+
+### Changes
+- chore(deps): bump the production-dependencies group across 1 directory with 7 updates ([#1433](https://github.com/everybody-eats-nz/volunteer-portal/pull/1433)) by @dependabot[bot]
+
+
+## [0.204.6] - 2026-11-22
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group in /web with 4 updates ([#1432](https://github.com/everybody-eats-nz/volunteer-portal/pull/1432)) by @dependabot[bot]
+
+
+## [0.204.5] - 2026-11-21
+
+### Changes
+- fix(errors): drop Chrome iOS injected-script exceptions from PostHog ([#1431](https://github.com/everybody-eats-nz/volunteer-portal/pull/1431)) by @malinmalliyawadu
+
+
+## [0.204.4] - 2026-11-16
+
+### Changes
+- chore(deps): bump react-image-crop from 11.0.10 to 11.1.2 in /web ([#1428](https://github.com/everybody-eats-nz/volunteer-portal/pull/1428)) by @dependabot[bot]
+
+
+## [0.204.3] - 2026-11-16
+
+### Changes
+- chore(deps): bump the production-dependencies group across 1 directory with 9 updates ([#1427](https://github.com/everybody-eats-nz/volunteer-portal/pull/1427)) by @dependabot[bot]
+
+
+## [0.204.2] - 2026-11-15
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group in /web with 6 updates ([#1426](https://github.com/everybody-eats-nz/volunteer-portal/pull/1426)) by @dependabot[bot]
+
+
+## [0.204.1] - 2026-11-10
+
+### Changes
+- fix(auth): harden session updates, email lookups and profile photos ([#1425](https://github.com/everybody-eats-nz/volunteer-portal/pull/1425)) by @malinmalliyawadu
+
+
+## [0.204.0] - 2026-11-09
+
+### Changes
+- feat: admin page listing every automated email and its Campaign Monitor template ([#1424](https://github.com/everybody-eats-nz/volunteer-portal/pull/1424)) by @malinmalliyawadu
+
+
+## [0.203.0] - 2026-11-09
+
+### Changes
+- feat(shifts): cap open shift applications at 5 per volunteer ([#1423](https://github.com/everybody-eats-nz/volunteer-portal/pull/1423)) by @malinmalliyawadu
+
+
+## [0.202.4] - 2026-11-09
+
+### Changes
+- fix: notify volunteers when a signup is declined from the mobile admin app ([#1422](https://github.com/everybody-eats-nz/volunteer-portal/pull/1422)) by @malinmalliyawadu
+
+
+## [0.202.3] - 2026-11-08
+
+### Changes
+- chore(deps): bump the production-dependencies group across 1 directory with 9 updates ([#1419](https://github.com/everybody-eats-nz/volunteer-portal/pull/1419)) by @dependabot[bot]
+
+
+## [0.202.2] - 2026-11-08
+
+### Changes
+- chore(deps): bump @radix-ui/react-progress from 1.1.16 to 1.2.1 in /web ([#1420](https://github.com/everybody-eats-nz/volunteer-portal/pull/1420)) by @dependabot[bot]
+
+
+## [0.202.1] - 2026-11-08
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group in /web with 6 updates ([#1418](https://github.com/everybody-eats-nz/volunteer-portal/pull/1418)) by @dependabot[bot]
+
+
+## [0.202.0] - 2026-11-07
+
+### Changes
+- feat(mobile): add a friend by email, not just from suggestions ([#1412](https://github.com/everybody-eats-nz/volunteer-portal/pull/1412)) by @malinmalliyawadu
+
+
+## [0.201.0] - 2026-11-07
+
+### Changes
+- Label notes and alerts, 48h application report, waitlist keep-place, no-show email ([#1406](https://github.com/everybody-eats-nz/volunteer-portal/pull/1406)) by @malinmalliyawadu
+
+
+## [0.200.4] - 2026-11-02
+
+### Changes
+- chore(deps): bump @prisma/adapter-pg from 7.4.2 to 7.10.1 in /web ([#1401](https://github.com/everybody-eats-nz/volunteer-portal/pull/1401)) by @dependabot[bot]
+
+
+## [0.200.3] - 2026-11-02
+
+### Changes
+- chore(deps): bump fast-uri from 3.1.8 to 3.1.9 in /web ([#1403](https://github.com/everybody-eats-nz/volunteer-portal/pull/1403)) by @dependabot[bot]
+
+
+## [0.200.2] - 2026-11-02
+
+### Changes
+- chore(deps): bump the production-dependencies group across 1 directory with 8 updates ([#1400](https://github.com/everybody-eats-nz/volunteer-portal/pull/1400)) by @dependabot[bot]
+
+
+## [0.200.1] - 2026-11-01
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group in /web with 3 updates ([#1399](https://github.com/everybody-eats-nz/volunteer-portal/pull/1399)) by @dependabot[bot]
+
+
+## [0.200.0] - 2026-10-31
+
+### Changes
+- Rebuild the Year in mahi video as a story-card Wrapped, on the beat ([#1396](https://github.com/everybody-eats-nz/volunteer-portal/pull/1396)) by @malinmalliyawadu
+
+
+## [0.199.4] - 2026-10-27
+
+### Changes
+- fix(mobile): open profile edit links on the right section ([#1395](https://github.com/everybody-eats-nz/volunteer-portal/pull/1395)) by @malinmalliyawadu
+
+
+## [0.199.3] - 2026-10-26
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group across 1 directory with 3 updates ([#1394](https://github.com/everybody-eats-nz/volunteer-portal/pull/1394)) by @dependabot[bot]
+
+
+## [0.199.2] - 2026-10-26
+
+### Changes
+- chore(deps): bump the production-dependencies group in /web with 5 updates ([#1391](https://github.com/everybody-eats-nz/volunteer-portal/pull/1391)) by @dependabot[bot]
+
+
+## [0.199.1] - 2026-10-26
+
+### Changes
+- chore(deps): bump zod from 4.5.4 to 4.6.7 in /web ([#1393](https://github.com/everybody-eats-nz/volunteer-portal/pull/1393)) by @dependabot[bot]
+
+
+## [0.199.0] - 2026-10-23
+
+### Changes
+- Year in mahi: fast crew query, profile photo on the intro, readable role names ([#1387](https://github.com/everybody-eats-nz/volunteer-portal/pull/1387)) by @malinmalliyawadu
+
+
+## [0.198.0] - 2026-10-23
+
+### Changes
+- feat: redesign the Year in mahi video after everybodyeats.nz ([#1386](https://github.com/everybody-eats-nz/volunteer-portal/pull/1386)) by @malinmalliyawadu
+
+
+## [0.197.4] - 2026-10-23
+
+### Changes
+- chore(deps): bump next from 16.4.2 to 16.4.3 in /web ([#1385](https://github.com/everybody-eats-nz/volunteer-portal/pull/1385)) by @dependabot[bot]
+
+
+## [0.197.3] - 2026-10-23
+
+### Changes
+- chore(deps): bump next from 16.3.8 to 16.4.2 in /web ([#1384](https://github.com/everybody-eats-nz/volunteer-portal/pull/1384)) by @dependabot[bot]
+
+
+## [0.197.2] - 2026-10-23
+
+### Changes
+- feat: restrict Year in mahi management to Malin for now ([#1383](https://github.com/everybody-eats-nz/volunteer-portal/pull/1383)) by @malinmalliyawadu
+
+
+## [0.197.1] - 2026-10-23
+
+### Changes
+- fix: ship the Remotion renderer's whole dependency tree in the Docker image ([#1382](https://github.com/everybody-eats-nz/volunteer-portal/pull/1382)) by @malinmalliyawadu
+
+
+## [0.197.0] - 2026-10-23
+
+### Changes
+- feat: Year in mahi - Wrapped-style yearly video for every volunteer ([#1381](https://github.com/everybody-eats-nz/volunteer-portal/pull/1381)) by @malinmalliyawadu
+
+
+## [0.196.0] - 2026-10-22
+
+### Changes
+- feat: unify admin analytics charts on one theme-aware chart system ([#1377](https://github.com/everybody-eats-nz/volunteer-portal/pull/1377)) by @malinmalliyawadu
+
+
+## [0.195.0] - 2026-10-21
+
+### Changes
+- feat(admin): brand, status and accessibility pass across the admin web ([#1380](https://github.com/everybody-eats-nz/volunteer-portal/pull/1380)) by @malinmalliyawadu
+
+
+## [0.194.0] - 2026-10-21
+
+### Changes
+- Web design foundations and volunteer-side fixes ([#1379](https://github.com/everybody-eats-nz/volunteer-portal/pull/1379)) by @malinmalliyawadu
+
+
+## [0.193.4] - 2026-10-21
+
+### Changes
+- fix: enforce the scrape allowlist inside scrapeUrl, on every redirect ([#1376](https://github.com/everybody-eats-nz/volunteer-portal/pull/1376)) by @malinmalliyawadu
+
+
+## [0.193.3] - 2026-10-21
+
+### Changes
+- fix: count partial shift hours toward hours achievements ([#1371](https://github.com/everybody-eats-nz/volunteer-portal/pull/1371)) by @malinmalliyawadu
+
+
 ## [0.193.2] - 2026-10-21
 
 ### Changes

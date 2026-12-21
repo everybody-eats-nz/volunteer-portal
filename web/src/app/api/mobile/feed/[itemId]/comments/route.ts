@@ -7,6 +7,7 @@ import {
   notifyFeedItemCommented,
   notifyFeedItemCommentReply,
 } from "@/lib/notifications";
+import { apiPhotoUrl, createApiPhotoUrlResolver } from "@/lib/profile-photo-urls";
 
 /**
  * GET /api/mobile/feed/[itemId]/comments
@@ -48,11 +49,12 @@ export async function GET(
     orderBy: { createdAt: "asc" },
   });
 
+  const photoUrl = createApiPhotoUrlResolver();
   const result = comments.map((c) => ({
     id: c.id,
     userId: c.userId,
     userName: c.user.firstName ?? c.user.name ?? "Volunteer",
-    profilePhotoUrl: c.user.profilePhotoUrl ?? undefined,
+    profilePhotoUrl: photoUrl(c.user.id, c.user.profilePhotoUrl) ?? undefined,
     text: c.text,
     timestamp: c.createdAt.toISOString(),
   }));
@@ -119,7 +121,7 @@ export async function POST(
       id: comment.id,
       userId: comment.userId,
       userName: actorName,
-      profilePhotoUrl: user?.profilePhotoUrl ?? undefined,
+      profilePhotoUrl: apiPhotoUrl(userId, user?.profilePhotoUrl) ?? undefined,
       text: comment.text,
       timestamp: comment.createdAt.toISOString(),
     },

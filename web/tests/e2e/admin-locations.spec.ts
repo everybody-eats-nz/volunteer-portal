@@ -1,6 +1,7 @@
 import { test, expect } from "./base";
 import type { Page } from "@playwright/test";
 import { loginAsAdmin } from "./helpers/auth";
+import { gotoSettled } from "./helpers/streaming";
 import {
   createTestUser,
   deleteTestUsers,
@@ -106,8 +107,7 @@ test.describe("Admin Location Disable/Enable", () => {
     testLocationIds.push(location.id);
 
     // Navigate to locations page
-    await page.goto("/admin/locations");
-    await page.waitForLoadState("load");
+    await gotoSettled(page, "/admin/locations");
 
     // Check active locations section is visible. The testid is unique in
     // source, but a hidden duplicate of the server-rendered tree can linger
@@ -140,8 +140,7 @@ test.describe("Admin Location Disable/Enable", () => {
     testLocationIds.push(location.id);
 
     // Navigate to locations page
-    await page.goto("/admin/locations");
-    await page.waitForLoadState("load");
+    await gotoSettled(page, "/admin/locations");
 
     // Disable lives in the row's actions menu
     await page.getByTestId(`location-actions-${location.id}`).click();
@@ -188,8 +187,7 @@ test.describe("Admin Location Disable/Enable", () => {
     await page.request.delete(`/api/admin/locations/${location.id}`);
 
     // Navigate to locations page
-    await page.goto("/admin/locations");
-    await page.waitForLoadState("load");
+    await gotoSettled(page, "/admin/locations");
 
     // Expand disabled locations section
     const inactiveSection = page.getByTestId("inactive-locations-section");
@@ -244,8 +242,7 @@ test.describe("Admin Location Disable/Enable", () => {
     testShiftIds.push(shift.id);
 
     // Navigate to locations page
-    await page.goto("/admin/locations");
-    await page.waitForLoadState("load");
+    await gotoSettled(page, "/admin/locations");
 
     // Disable lives in the row's actions menu
     await page.getByTestId(`location-actions-${location.id}`).click();
@@ -294,9 +291,10 @@ test.describe("Admin Location Disable/Enable", () => {
     // Disable the location via API
     await page.request.delete(`/api/admin/locations/${location.id}`);
 
-    // Navigate to shift edit page
-    await page.goto(`/admin/shifts/${shift.id}/edit`);
-    await page.waitForLoadState("load");
+    // Navigate to shift edit page. Settled, not just loaded: until React
+    // clears its hidden streaming staging container the select exists twice
+    // (see helpers/streaming.ts).
+    await gotoSettled(page, `/admin/shifts/${shift.id}/edit`);
 
     // Check that location dropdown includes the disabled location
     const locationSelect = page.getByTestId("edit-shift-location-select");
@@ -324,8 +322,7 @@ test.describe("Admin Location Disable/Enable", () => {
     await page.request.delete(`/api/admin/locations/${location.id}`);
 
     // Navigate to shift creation page
-    await page.goto("/admin/shifts/new");
-    await page.waitForLoadState("load");
+    await gotoSettled(page, "/admin/shifts/new");
 
     // Wait for form to be visible
     await page.waitForSelector('form', { timeout: 10000 });
@@ -357,8 +354,7 @@ test.describe("Admin Location Disable/Enable", () => {
     await page.request.delete(`/api/admin/locations/${disabledLocation.id}`);
 
     // Navigate to locations page
-    await page.goto("/admin/locations");
-    await page.waitForLoadState("load");
+    await gotoSettled(page, "/admin/locations");
 
     // Active section should be visible with the venue row
     const activeSection = page
@@ -409,8 +405,7 @@ test.describe("Admin Location Disable/Enable", () => {
     testLocationIds.push(location2.id);
 
     // Navigate to locations page
-    await page.goto("/admin/locations");
-    await page.waitForLoadState("load");
+    await gotoSettled(page, "/admin/locations");
 
     // Active section should show count of 2 (plus existing locations)
     const activeSection = page

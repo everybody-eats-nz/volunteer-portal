@@ -1,15 +1,14 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
 import { AdminPageWrapper } from "@/components/admin-page-wrapper";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs";
-import { PlusIcon, CalendarDaysIcon, LayersIcon, ChevronLeft } from "lucide-react";
+import { PlusIcon, CalendarDaysIcon, LayersIcon } from "lucide-react";
 import { PageContainer } from "@/components/page-container";
 import { RedirectFeedback } from "@/components/shift-creation/redirect-feedback";
 import { ShiftTypeManager } from "@/components/shift-creation/shift-type-manager";
@@ -24,13 +23,21 @@ import {
   nowInNZT,
   toUTC,
 } from "@/lib/timezone";
-import { getActiveLocationNames, normalizeLocationName } from "@/lib/locations";
-import { createShiftRecord } from "@/lib/services/shift-service";
+import { getActiveVenues, normalizeLocationName } from "@/lib/locations";
+import { addPopupVenueAction } from "@/lib/actions/popup-venue";
+import {
+  createShiftRecord,
+  parseAutoApprovalEnabled,
+} from "@/lib/services/shift-service";
 import {
   applyTemplateNotesToUpcomingShifts,
   countUpcomingShiftsByTemplate,
 } from "@/lib/services/shift-template-service";
 import { createRegularVolunteerSignups } from "@/lib/regular-volunteer-utils";
+
+export const metadata: Metadata = {
+  title: "Create shifts",
+};
 
 // Templates are stored in the database and fetched dynamically
 
@@ -50,7 +57,8 @@ export default async function NewShiftPage({
   if (!session?.user) redirect("/login?callbackUrl=/admin/shifts/new");
   if (role !== "ADMIN") redirect("/shifts");
 
-  const sortedLocations = await getActiveLocationNames();
+  const venues = await getActiveVenues();
+  const sortedLocations = venues.map((venue) => venue.name);
 
   async function createShift(formData: FormData) {
     "use server";
@@ -114,7 +122,10 @@ export default async function NewShiftPage({
 
     // Use NZ timezone for "now" to ensure consistent validation
     const now = toUTC(nowInNZT());
-    if (start <= now) redirect("/admin/shifts/new?error=past&tab=single");
+    const isPast = start <= now;
+    // Backfilling is allowed, but only when the admin says so
+    if (isPast && formData.get("allowPast") !== "on")
+      redirect("/admin/shifts/new?error=past&tab=single");
 
     try {
       // Create the shift
@@ -126,9 +137,13 @@ export default async function NewShiftPage({
         capacity,
         notes: notes ?? null,
         templateId,
+        autoApprovalEnabled: parseAutoApprovalEnabled(
+          formData.get("autoApprovalEnabled")
+        ),
       });
 
-      // Auto-assign matching regular volunteers
+      // Auto-assign matching regular volunteers. Not on backfilled shifts:
+      // who was there is a record, so the admin adds them by hand.
       const dayOfWeek = formatInNZT(start, "EEEE");
       const regularVolunteers = await prisma.regularVolunteer.findMany({
         where: {
@@ -140,7 +155,9 @@ export default async function NewShiftPage({
         },
       });
 
-      await createRegularVolunteerSignups([shift], regularVolunteers);
+      if (!isPast) {
+        await createRegularVolunteerSignups([shift], regularVolunteers);
+      }
     } catch (error) {
       console.error("Shift creation error:", error);
       redirect("/admin/shifts/new?error=create&tab=single");
@@ -212,6 +229,7 @@ export default async function NewShiftPage({
       },
     });
 
+    const allowPast = formData.get("allowPast") === "on";
     const shifts = [];
     // Iterate through date range in NZ timezone
     let current = new Date(start.getTime());
@@ -232,8 +250,8 @@ export default async function NewShiftPage({
           const shiftStart = createNZDate(dateStr, startHour, startMinute);
           const shiftEnd = createNZDate(dateStr, endHour, endMinute);
 
-          // Only create future shifts (compare in NZ timezone)
-          if (shiftStart > now) {
+          // Past shifts only when backfilling (compare in NZ timezone)
+          if (allowPast || shiftStart > now) {
             shifts.push({
               shiftTypeId: template.shiftTypeId,
               start: shiftStart,
@@ -264,7 +282,9 @@ export default async function NewShiftPage({
 
       // Auto-assign matching regular volunteers to all created shifts
       const shiftConfigs = new Map<string, Set<string>>();
-      for (const shift of createdShifts) {
+      // Backfilled shifts get no automatic regulars
+      const upcomingShifts = createdShifts.filter((shift) => shift.start > now);
+      for (const shift of upcomingShifts) {
         const dayOfWeek = formatInNZT(shift.start, "EEEE");
         const key = `${shift.shiftTypeId}|${shift.location || ""}`;
         if (!shiftConfigs.has(key)) {
@@ -290,7 +310,10 @@ export default async function NewShiftPage({
         )
       ).flat();
 
-      await createRegularVolunteerSignups(createdShifts, allRegularVolunteers);
+      await createRegularVolunteerSignups(
+        upcomingShifts,
+        allRegularVolunteers
+      );
     } catch (error) {
       console.error("Bulk creation error:", error);
       redirect("/admin/shifts/new?error=bulk_create");
@@ -700,14 +723,7 @@ export default async function NewShiftPage({
     <AdminPageWrapper
       title="Create shifts"
       description="Plan whole weeks from templates, or add a one-off shift."
-      actions={
-        <Button asChild variant="outline" size="sm">
-          <Link href="/admin/shifts">
-            <ChevronLeft className="h-4 w-4" />
-            Back to shifts
-          </Link>
-        </Button>
-      }
+      breadcrumbs={[{ label: "Manage Shifts", href: "/admin/shifts" }]}
     >
       <PageContainer testid="create-shift-page">
         <Suspense fallback={null}>
@@ -743,8 +759,9 @@ export default async function NewShiftPage({
             <SingleShiftPlanner
               shiftTypes={shiftTypes}
               templates={templateOptions}
-              locations={sortedLocations}
+              venues={venues}
               action={createShift}
+              addPopupVenueAction={addPopupVenueAction}
               createShiftTypeAction={createShiftType}
             />
           </TabsContent>

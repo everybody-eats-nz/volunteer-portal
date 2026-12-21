@@ -153,6 +153,7 @@ The mobile app (`mobile/`) consumes the web app's REST API (`web/src/app/api/`).
 - `/api/resources` — Resource hub content
 - `/api/surveys/*` - Survey system (the token routes are public and shared by the web survey page and the mobile survey screen)
 - `/api/mobile/surveys` - Pending surveys for the mobile home tab (also assigns due milestone surveys) and dismissal
+- `/api/mobile/year-in-review` - Whether to show the Everybody Eats, Served card; the video is the web page `/embed/year-in-review`, opened in a WebView with the bearer token
 - `/api/site-settings` — Dynamic site configuration
 - `/api/newsletter-lists` — Newsletter subscription management
 - `/api/admin/*` — Admin operations (protected, 25+ sub-routes)
@@ -212,26 +213,27 @@ Rate limiting available via `src/lib/rate-limit.ts`.
 
 SSE (Server-Sent Events) for real-time notifications — utilities in `src/lib/sse-*.ts` and `better-sse`.
 
-### Database Schema (52 Models)
+### Database Schema (62 Models)
 
 **Core**:
 - **User** — Volunteer profiles with emergency contacts, role (`VOLUNTEER`/`ADMIN`), volunteer grade
 - **Passkey** / **WebAuthnChallenge** — WebAuthn authentication
-- **Shift** / **ShiftType** / **ShiftTemplate** — Shift scheduling with templates
-- **Signup** — Shift registrations with status tracking (`SignupStatus` enum)
+- **Shift** / **ShiftType** / **ShiftTemplate** — Shift scheduling with templates. `Shift.autoApprovalEnabled` false = hand-picked (special events): no auto-approval and no automatic waitlist offers
+- **Signup** — Shift registrations with status tracking (`SignupStatus` enum). `appliedAt` / `respondedAt` / `response` (`SignupResponse`) feed the 48-hour response report at `/admin/analytics/applications`; `waitlistAddedByAdminAt` / `waitlistConfirmedAt` mean an admin-placed waitlist spot the volunteer must keep before being offered places; `noShowMarkedAt` queues the no-show email sent by `/api/cron/no-show-emails` after the shift. A volunteer may hold at most `MAX_PENDING_APPLICATIONS` (5) PENDING signups on upcoming shifts (`src/lib/application-limit.ts`); confirmed, waitlisted and instantly-approved signups never count, and admin assignment bypasses it
 - **Location** — Restaurant locations
 - **LocationBudget** - Annual koha budget per location per year (annual target + planned service nights); drives nightly targets and `/admin/analytics/budget`
+- **DeletedShiftBatch** - Snapshot of each admin shift deletion, restorable for 30 days from the schedule's Delete menu. Delete shifts only through `deleteShiftsWithSnapshot` (`src/lib/services/shift-deletion.ts`), and add any new shift or signup child model to the snapshot. Shifts that have already started can be created (opt-in) and filled without emailing anyone
 
 **Gamification & Social**:
 - **Achievement** / **UserAchievement** — Achievement system with categories (`MILESTONE`, `DEDICATION`, `IMPACT`, `SPECIALIZATION`)
 - **Friendship** / **FriendRequest** — Friends system with privacy controls (`FriendVisibility`)
 **Admin & Management**:
 - **AdminNote** — Notes on volunteers
-- **CustomLabel** / **UserCustomLabel** — Custom volunteer labels/tags
+- **CustomLabel** / **UserCustomLabel** / **CustomLabelWatcher** — Custom volunteer labels/tags. `requiresNote` labels (e.g. Management Note) take an admin-only note on the assignment; watchers get notification + push + email when the label is added (`src/lib/custom-labels.server.ts`)
 - **AutoAcceptRule** / **AutoApproval** — Automatic shift approval rules
 - **RegularVolunteer** / **RegularSignup** — Regular volunteer scheduling
 - **RestaurantManager** — Manager assignments
-- **MealsServed** - The end-of-day report per location per day. `reportType` (`DayReportType`) makes it a service night (koha), an event / fundraiser (itemised **EventIncome** lines with a GST flag each) or a cafe day (opening hours, cash, EFTPOS). Only service nights are koha: filter with `SERVICE_NIGHTS_ONLY` from `src/lib/day-reports.ts` in any koha / budget query. Event and cafe takings are reported at `/admin/analytics/events`
+- **MealsServed** - The end-of-day report per location per day. `reportType` (`DayReportType`) makes it a service night (koha), an events & catering day (no service) or a cafe day (opening hours, cash, EFTPOS). Any day, of any type, holds any number of **FundraisingActivity** rows (kind `EVENT` or `CATERING`, name, pax), each with itemised **EventIncome** / **EventExpense** lines, each line with a GST flag and an `estimated` flag so activities can be planned first; estimates count in totals and are badged wherever a total includes one, but never in cash reconciliation. Only service nights are koha: filter with `SERVICE_NIGHTS_ONLY` from `src/lib/day-reports.ts` in any koha / budget query. On an events & catering day the API keeps `mealsServed` equal to its activities' pax, so every reader of `mealsServed` still counts event guests; people served adds service-night / cafe-day activity pax on top (`peopleServed`, `getTotalPeopleServed`). Event, catering and cafe takings are reported at `/admin/analytics/events`
 - **Resource** — Resource hub content (`ResourceType`, `ResourceCategory` enums)
 - **SiteSetting** — Dynamic site configuration
 
@@ -242,6 +244,10 @@ SSE (Server-Sent Events) for real-time notifications — utilities in `src/lib/s
 
 **Surveys**:
 - **Survey** / **SurveyAssignment** / **SurveyToken** / **SurveyResponse** — Full survey system with triggers
+
+**Everybody Eats, Served**:
+- **YearInReviewVideo** / **YearInReviewBatch** - One rendered video per person per year, and the batches managers make them in from `/admin/year-in-review` (optionally only for people with at least `minShifts` shifts). A single in-process loop renders one video at a time, held to some of the server's cores and at low CPU priority; a video someone asks for always goes before batch work (`src/lib/year-in-review-render.server.ts`, rules in `src/lib/year-in-review-batch.ts`)
+- **YearInReviewEvent** - What volunteers do with their own video once it's released (opened, played, finished, downloaded, shared; web or app), behind the "How it's landing" numbers on the admin page. Record only through `src/lib/year-in-review-engagement.server.ts`
 
 **Key Enums**: `Role`, `DayReportType`, `SignupStatus`, `VolunteerGrade`, `NotificationType`, `AchievementCategory`, `FriendshipStatus`, `Frequency`, `CriteriaLogic`, `ResourceType`, `ResourceCategory`, `SurveyTriggerType`
 
@@ -255,7 +261,7 @@ Real-time notifications via SSE (Server-Sent Events). Server-side broadcasting i
 
 ### Email System
 
-Transactional emails via Campaign Monitor (`src/lib/services/campaign-monitor.ts`). Email service abstraction in `src/lib/email-service.ts`. Email verification flow in `src/lib/email-verification.ts`.
+Transactional emails via Campaign Monitor (`src/lib/services/campaign-monitor.ts`). Email service abstraction in `src/lib/email-service.ts`. Email verification flow in `src/lib/email-verification.ts`. Every templated email is described in `src/lib/email-catalog.ts` and listed for admins at `/admin/emails`; add an entry (and a sender in `email-catalog.test.ts`) whenever you add an email.
 
 ### File Storage
 
@@ -304,6 +310,7 @@ File-based routing via expo-router (paths relative to `mobile/`):
 - `app/shift/[id].tsx` — Shift detail screen
 - `app/friend/[id].tsx` — Friend profile screen
 - `app/survey/[token].tsx` - Survey screen (opened from the home tab's survey card or a survey notification)
+- `app/year-in-review.tsx` - Everybody Eats, Served video (WebView onto `/embed/year-in-review`; shares the MP4 the page makes)
 - Root layout uses `AuthGate` + `Slot` pattern (not `Stack` with explicit screens)
 
 ### Data Fetching
@@ -317,6 +324,7 @@ Custom hooks in `mobile/hooks/` call the web API via `mobile/lib/api.ts`:
 - `useFeed()` — Activity feed
 - `usePendingSurveys()` - Surveys waiting on the volunteer (home tab card)
 - `useSurvey(token)` / `useSubmitSurvey(token)` - Load and submit one survey
+- `useYearInReview()` - Whether the Everybody Eats, Served card shows
 
 ## Testing Guidelines
 
@@ -375,7 +383,7 @@ Copy `web/.env.example` to `web/.env` for local development (or use `npm run loc
 - **OAuth**: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_CLIENT_SECRET`
 - **PostHog Analytics**: `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
 - **Supabase Storage**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
-- **Campaign Monitor**: `CAMPAIGN_MONITOR_API_KEY`, plus template IDs for cancellation, confirmation, verification, and invitation emails
+- **Campaign Monitor**: `CAMPAIGN_MONITOR_API_KEY`, plus one template ID per automated email (all listed in `web/.env.example` and at `/admin/emails`). `CAMPAIGN_MONITOR_APP_URL` overrides the account address used for the "Open" links on that page
 
 ### Mobile (`mobile/`):
 - API base URL configured in `mobile/lib/api.ts`
@@ -412,3 +420,4 @@ See `web/docs/` for comprehensive guides:
 - **[Profile Images](web/docs/profile-images.md)** — Image upload and storage
 - **[Resource Hub](web/docs/resource-hub.md)** — Resource system documentation
 - **[Van Mileage Log](web/docs/van-mileage-log.md)** — Van trip logging, QR stickers, driver approval, exceptions
+- **[Everybody Eats, Served video](web/docs/year-in-review-video.md)** - Remotion "Wrapped" video per volunteer, Instagram-sized: admin page (release, batched rendering, everyone's video), web page, mobile WebView, MP4 rendered server-side in the web container

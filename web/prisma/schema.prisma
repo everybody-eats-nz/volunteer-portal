@@ -51,8 +51,8 @@ model User {
   parentalConsentApprovedBy String? // Admin who approved the consent
 
   // Shift shortage notification preferences
-  receiveShortageNotifications      Boolean  @default(true)
-  excludedShortageNotificationTypes String[] @default([]) // Array of shift type IDs they DON'T want notifications for (opt-out list), empty means get all types
+  receiveShortageNotifications      Boolean                @default(true)
+  excludedShortageNotificationTypes String[]               @default([]) // Array of shift type IDs they DON'T want notifications for (opt-out list), empty means get all types
   // Announcement categories this volunteer has opted out of (email, push and
   // feed). Shift shortages aren't stored here: they follow
   // receiveShortageNotifications so volunteers have one shortage switch.
@@ -135,7 +135,10 @@ model User {
   createdAdminNotes AdminNote[] @relation("NoteCreator")
 
   // Custom labels (admin-only)
-  customLabels UserCustomLabel[]
+  customLabels         UserCustomLabel[]
+  // Labels this admin put on volunteers, and the labels they want to hear about
+  assignedCustomLabels UserCustomLabel[]    @relation("LabelAssigner")
+  watchedCustomLabels  CustomLabelWatcher[]
 
   // Resource hub uploads
   uploadedResources Resource[] @relation("ResourceUploader")
@@ -179,6 +182,14 @@ model User {
   approvedDriverProfiles DriverProfile[] @relation("DriverProfileApprover")
   trips                  Trip[]          @relation("TripDriver")
   tripsClosedForOthers   Trip[]          @relation("TripClosedByNextDriver")
+
+  // Year in mahi videos rendered for them, one per year.
+  yearInReviewVideos YearInReviewVideo[]
+  yearInReviewBatches YearInReviewBatch[] @relation("YearInReviewBatchCreator")
+  yearInReviewEvents YearInReviewEvent[]
+
+  // Shift applications this admin approved, waitlisted or declined
+  respondedSignups Signup[] @relation("SignupResponder")
 
   // Analytics queries filter heavily on role + createdAt
   @@index([role, createdAt])
@@ -290,6 +301,10 @@ model Shift {
   // The template this shift was rostered from, so template notes edits can be
   // carried through to shifts already on the roster. Null for one-off shifts.
   templateId            String?
+  // Off for shifts the team wants to hand-pick (special events): nobody is
+  // auto-approved onto it and its waitlist is never offered places
+  // automatically. Every signup waits for a human.
+  autoApprovalEnabled   Boolean                @default(true)
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
   shiftType             ShiftType              @relation(fields: [shiftTypeId], references: [id])
@@ -369,8 +384,32 @@ model Signup {
   // don't offer this shift to them again; the place moves down the list.
   waitlistOfferDeclinedAt DateTime?
 
+  // Put on the waitlist by an admin rather than by their own choice. They
+  // never said they wanted to wait, so they are asked: until they confirm
+  // (`waitlistConfirmedAt`), no place is offered to them.
+  waitlistAddedByAdminAt DateTime?
+  waitlistConfirmedAt    DateTime?
+
+  // Shift applications: a volunteer's own signup that needed a decision.
+  // `appliedAt` marks the signup as an application at all (admin assignments
+  // and regular auto-signups never are); the response fields record the
+  // first decision on it, by a person or by the auto-approval rules. These
+  // feed the response-time report, which the team holds to 48 hours.
+  appliedAt     DateTime?
+  respondedAt   DateTime?
+  respondedById String?
+  response      SignupResponse?
+
+  // No-show email. Sent by a sweep after the shift ends rather than at the
+  // moment of marking, so a volunteer who walks in late and is marked
+  // present again never gets it. Only signups marked through the portal
+  // (`noShowMarkedAt` set) qualify, so historical no-shows are never emailed.
+  noShowMarkedAt    DateTime?
+  noShowEmailSentAt DateTime?
+
   shift                 Shift                  @relation(fields: [shiftId], references: [id])
   user                  User                   @relation(fields: [userId], references: [id])
+  respondedBy           User?                  @relation("SignupResponder", fields: [respondedById], references: [id], onDelete: SetNull)
   regularSignup         RegularSignup? // One-to-one relation with RegularSignup
   autoApproval          AutoApproval?
   autoApprovalDecisions AutoApprovalDecision[]
@@ -383,6 +422,18 @@ model Signup {
   // The expiry sweep asks one question across every shift at once: which live
   // offers have run out? Without this it is a full scan of Signup.
   @@index([waitlistOfferExpiresAt])
+  // Response-time report windows on when applications came in
+  @@index([appliedAt])
+  // The no-show email sweep looks for marked, unsent no-shows
+  @@index([noShowMarkedAt, noShowEmailSentAt])
+}
+
+/// The first decision on a shift application.
+enum SignupResponse {
+  APPROVED // An admin approved it (including approving into a full shift)
+  AUTO_APPROVED // The auto-approval rules confirmed it on signup
+  WAITLISTED // An admin moved it to the waitlist
+  DECLINED // An admin declined it
 }
 
 model Achievement {
@@ -542,6 +593,7 @@ enum NotificationType {
   FEED_ITEM_COMMENTED // Someone commented on your feed item
   FEED_ITEM_COMMENT_REPLY // Someone commented on a feed item you also commented on (thread participant)
   SHIFT_SIGNUP_REQUEST // Volunteer signed up and needs approval - notify managers for that location
+  LABEL_ASSIGNED // A label this admin watches was added to a volunteer
 }
 
 model RestaurantManager {
@@ -776,34 +828,57 @@ model AdminNote {
 
 // Custom labels for admin use
 model CustomLabel {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  color     String // Tailwind color classes like "bg-purple-50 text-purple-700 border-purple-200"
-  icon      String? // Optional emoji icon
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(cuid())
+  name         String   @unique
+  color        String // Tailwind color classes like "bg-purple-50 text-purple-700 border-purple-200"
+  icon         String? // Optional emoji icon
+  isActive     Boolean  @default(true)
+  // Ask for a note whenever this label is added (e.g. "Management Note":
+  // what the volunteer needs, or what the team should address). Admins only.
+  requiresNote Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   // Relations
-  users UserCustomLabel[]
+  users    UserCustomLabel[]
+  watchers CustomLabelWatcher[]
 
   @@index([isActive])
 }
 
 // Junction table for user custom labels
 model UserCustomLabel {
-  id         String   @id @default(cuid())
-  userId     String
-  labelId    String
-  assignedAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  userId       String
+  labelId      String
+  assignedAt   DateTime @default(now())
+  // Why the label was added. Required for labels with `requiresNote`, seen
+  // only by admins.
+  note         String?
+  assignedById String?
 
   // Relations
-  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  label CustomLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      CustomLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  assignedBy User?       @relation("LabelAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
 
   @@unique([userId, labelId])
   @@index([userId])
   @@index([labelId])
+}
+
+// An admin who is told whenever this label is added to a volunteer
+model CustomLabelWatcher {
+  id        String   @id @default(cuid())
+  labelId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  label CustomLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([labelId, userId])
+  @@index([userId])
 }
 
 // Resource hub for document management
@@ -927,14 +1002,14 @@ model MealsServed {
   date        DateTime // Service night, stored as NZ-midnight expressed in UTC (e.g. NZ Jul 1 -> 2024-06-30T12:00Z). Read with toNZT()/formatInNZT() — a raw UTC slice lands a day early.
   location    String // Location name (Wellington, Glen Innes, Onehunga)
   reportType  DayReportType @default(SERVICE_NIGHT)
-  mealsServed Int? // Customers / people served that day — headline count (nullable — admins may save notes without a count). Event pax and cafe customers for those report types.
+  mealsServed Int? // Customers / people served that day - headline count (nullable - admins may save notes without a count). Cafe customers on a cafe day; null on an EVENT day, whose guests are each activity's pax.
   notes       String? // Optional notes about the day
 
-  // Event (fundraiser) report. Takings are itemised in EventIncome and costs
-  // in EventExpense, not in the koha columns below.
-  eventName String?        @db.VarChar(120)
-  income    EventIncome[]
-  expenses  EventExpense[]
+  // Events (fundraisers) and catering gigs held that day, any number of
+  // them. Each itemises its own takings and costs, never in the koha columns
+  // below. A day of only events and catering is reportType EVENT; a service
+  // night or cafe day can carry them too.
+  activities FundraisingActivity[]
 
   // Cafe report. Opening hours as NZ wall-clock "HH:mm"; takings use the cash
   // and eftpos columns below.
@@ -965,6 +1040,28 @@ model MealsServed {
   @@index([reportType, date])
 }
 
+enum FundraisingActivityKind {
+  EVENT // A fundraiser: dinner, quiz night, gala
+  CATERING // A catering gig for a client
+}
+
+// One fundraising activity on a day at a location: an event or a catering
+// gig. Its income less its expenses is its profit. Nothing here is koha.
+model FundraisingActivity {
+  id       String                  @id @default(cuid())
+  reportId String
+  kind     FundraisingActivityKind @default(EVENT)
+  name     String?                 @db.VarChar(120) // "Matariki dinner", "Xero staff lunch"
+  pax      Int? // Guests at an event, people catered for at a gig
+  position Int                     @default(0) // Display order within the day
+
+  report   MealsServed    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  income   EventIncome[]
+  expenses EventExpense[]
+
+  @@index([reportId])
+}
+
 enum EventIncomeSource {
   CASH
   EFTPOS
@@ -981,20 +1078,23 @@ enum EventIncomeCategory {
   OTHER
 }
 
-// One line of takings at an event (fundraiser), e.g. "Auction, EFTPOS, $1,200".
+// One line of takings at a fundraising activity, e.g. "Auction, EFTPOS, $1,200".
+// A line can be an estimate while the event is being planned, and is made
+// actual once the real figure is known.
 model EventIncome {
   id          String              @id @default(cuid())
-  reportId    String
+  activityId  String
   source      EventIncomeSource
   category    EventIncomeCategory
   description String?             @db.VarChar(120)
   amount      Decimal             @db.Decimal(10, 2) // GST-inclusive when gstIncluded
   gstIncluded Boolean             @default(false) // Taxable: the amount includes 15% GST
+  estimated   Boolean             @default(false) // A planning estimate, not yet the actual figure
   position    Int                 @default(0) // Display order within the report
 
-  report MealsServed @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  activity FundraisingActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
 
-  @@index([reportId])
+  @@index([activityId])
 }
 
 enum EventExpenseCategory {
@@ -1007,20 +1107,21 @@ enum EventExpenseCategory {
   OTHER
 }
 
-// One line of costs for an event (fundraiser), e.g. "Equipment hire, $350".
-// Income less expenses is the event's profit.
+// One line of costs for a fundraising activity, e.g. "Equipment hire, $350".
+// Income less expenses is the activity's profit.
 model EventExpense {
   id          String               @id @default(cuid())
-  reportId    String
+  activityId  String
   category    EventExpenseCategory
   description String?              @db.VarChar(120)
   amount      Decimal              @db.Decimal(10, 2) // GST-inclusive when gstIncluded
   gstIncluded Boolean              @default(false) // The amount includes 15% GST (claimable)
+  estimated   Boolean              @default(false) // A planning estimate, not yet the actual figure
   position    Int                  @default(0) // Display order within the report
 
-  report MealsServed @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  activity FundraisingActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
 
-  @@index([reportId])
+  @@index([activityId])
 }
 
 // Newsletter list management
@@ -1638,4 +1739,156 @@ model DriverProfile {
 
   @@index([status])
   @@index([organisationId])
+}
+
+enum YearInReviewVideoStatus {
+  QUEUED
+  RENDERING
+  READY
+  FAILED
+}
+
+// One person's "Everybody Eats, Served" MP4 for one year. Rendered inside the
+// web container (lib/year-in-review-render.server.ts), one at a time, and kept
+// until their year's stats change. See docs/year-in-review-video.md.
+model YearInReviewVideo {
+  id          String                  @id @default(cuid())
+  userId      String
+  year        Int
+  status      YearInReviewVideoStatus @default(QUEUED)
+  // Render progress, 0-100, for the waiting screen.
+  progress    Int                     @default(0)
+  // The input props the video is (or will be) rendered from, and their hash,
+  // so an unchanged year reuses the finished file.
+  props       Json
+  propsHash   String
+  // VIDEO_DESIGN when `propsHash` was made: a finished video with an older
+  // one is out of date, which the admin page counts without rebuilding
+  // anyone's numbers.
+  design      String?
+  // Queued by an admin batch with nobody waiting on it. The render loop takes
+  // these last, holds them while batches are paused, and interrupts one for a
+  // video someone asked for. Cleared as soon as its owner asks for it.
+  bulk        Boolean                 @default(false)
+  // The batch that queued this render, until the batch has counted its
+  // outcome. Null for videos people asked for, and once counted.
+  batchId     String?
+  // Where the finished MP4 lives in video storage; null until READY.
+  storagePath String?
+  // Size of that file, so the admin page can say how much storage the
+  // videos use. Null for videos made before sizes were recorded.
+  sizeBytes   Int?
+  error       String?
+  startedAt   DateTime?
+  renderedAt  DateTime?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  user  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batch YearInReviewBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, year])
+  // The render queue picks the oldest QUEUED job.
+  @@index([status, updatedAt])
+  // The admin page reads a whole year's videos at once.
+  @@index([year])
+}
+
+enum YearInReviewBatchScope {
+  // People with no finished video: never made, or the last render failed.
+  MISSING
+  // Finished videos made before the current VIDEO_DESIGN.
+  OUTDATED
+  // Everyone, whether or not they have a video.
+  ALL
+}
+
+// A run of videos an admin asked for ahead of time: "the next 25 people
+// without one". The render loop takes people into the batch one at a time
+// (most shifts first), so stopping it leaves nothing queued, and each video is
+// made from that moment's numbers. One batch is open at a time.
+model YearInReviewBatch {
+  id          String                 @id @default(cuid())
+  year        Int
+  scope       YearInReviewBatchScope
+  // How many videos were asked for. Lowered to `started` if the batch runs
+  // out of people first.
+  size        Int
+  // Only people with at least this many completed shifts that year.
+  minShifts   Int                    @default(1)
+  // Videos handed to the renderer so far, and how they ended.
+  started     Int                    @default(0)
+  ready       Int                    @default(0)
+  failed      Int                    @default(0)
+  createdById String?
+  createdAt   DateTime               @default(now())
+  // Stopped early by an admin: takes no one new, but a started video finishes.
+  cancelledAt DateTime?
+  // Every started video is accounted for and no more will start.
+  finishedAt  DateTime?
+
+  createdBy User?               @relation("YearInReviewBatchCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  videos    YearInReviewVideo[]
+
+  // The open batch is the one with no finishedAt.
+  @@index([finishedAt, createdAt])
+}
+
+// What volunteers do with their Everybody Eats, Served video, for the
+// "How it's landing" numbers on /admin/year-in-review. Only recorded for the
+// owner of the video, once the year is released: admin previews and admins
+// watching someone else's video never count. See
+// lib/year-in-review-engagement.server.ts.
+model YearInReviewEvent {
+  id       String                  @id @default(cuid())
+  userId   String
+  year     Int
+  kind     YearInReviewEventKind
+  platform YearInReviewPlatform
+  createdAt DateTime               @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // The admin page reads a whole year's events at once.
+  @@index([year, createdAt])
+  // Deleting a user removes their events.
+  @@index([userId, year])
+}
+
+enum YearInReviewEventKind {
+  // Opened the page (web) or the screen (app) with their video on it.
+  OPENED
+  // Started the video playing.
+  PLAYED
+  // Watched it to the end.
+  FINISHED
+  // Saved the MP4 from the web page.
+  DOWNLOADED
+  // Shared the MP4: the web share sheet, or the app's Save or share.
+  SHARED
+}
+
+enum YearInReviewPlatform {
+  WEB
+  APP
+}
+
+// What a shift deletion removed, kept so an admin can put it back. One row per
+// delete action. `snapshot` holds the deleted rows verbatim (shifts, signups,
+// walk-ins, approval history and the notifications that linked to them), which
+// includes volunteers' details, so batches are pruned after the restore window
+// (see `lib/services/shift-deletion.ts`).
+model DeletedShiftBatch {
+  id              String    @id @default(cuid())
+  location        String?
+  firstShiftStart DateTime
+  lastShiftStart  DateTime
+  shiftCount      Int
+  volunteerCount  Int
+  snapshot        Json
+  deletedById     String?
+  deletedAt       DateTime  @default(now())
+  restoredAt      DateTime?
+
+  @@index([location, deletedAt])
 }

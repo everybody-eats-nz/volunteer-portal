@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/client";
 import { prisma } from "@/lib/prisma";
 import { requireMobileUser } from "@/lib/mobile-auth";
 import { DAY_EVENING_CUTOFF_HOUR, shiftStartNZ } from "@/lib/concurrent-shifts";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 /** Fields needed to render a friend row in the mobile friends list. */
 const friendSelect = {
@@ -203,7 +204,7 @@ export async function GET(request: Request) {
       return {
         id: friend.id,
         name: displayName,
-        profilePhotoUrl: friend.profilePhotoUrl ?? undefined,
+        profilePhotoUrl: apiPhotoUrl(friend.id, friend.profilePhotoUrl) ?? undefined,
         grade,
         shiftsTogether: shiftsTogetherMap.get(friend.id) ?? 0,
         mutualFriends: mutualFriendsMap.get(friend.id) ?? 0,

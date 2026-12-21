@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { startOfDay, endOfDay } from "date-fns";
 import {
@@ -30,6 +31,10 @@ import { dayKeyToDbDate, isDayKey } from "@/lib/shift-day-themes";
 import { DayLeadsInput } from "@/components/day-leads-input";
 import { getDayLeadsEditorState } from "@/lib/day-leads.server";
 import { dayOfWeekForDayKey } from "@/lib/day-leads";
+
+export const metadata: Metadata = {
+  title: "Manage Shifts",
+};
 
 interface AdminShiftsPageProps {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -156,6 +161,9 @@ export default async function AdminShiftsPage({
               customLabels: {
                 include: {
                   label: true,
+                  assignedBy: {
+                    select: { name: true, firstName: true, lastName: true },
+                  },
                 },
                 orderBy: {
                   assignedAt: "desc",
@@ -324,7 +332,7 @@ export default async function AdminShiftsPage({
               data-testid="shift-deleted-message"
               className="text-red-800 dark:text-red-200"
             >
-              Shift deleted successfully!
+              Shift deleted successfully! You can restore it for 30 days from the Delete menu.
             </AlertDescription>
           </Alert>
         )}
@@ -334,7 +342,35 @@ export default async function AdminShiftsPage({
               data-testid="shifts-bulk-deleted-message"
               className="text-red-800 dark:text-red-200"
             >
-              {params.bulkDeleted} shift{Number(params.bulkDeleted) !== 1 ? "s" : ""} deleted successfully!
+              {params.bulkDeleted} shift{Number(params.bulkDeleted) !== 1 ? "s" : ""} deleted successfully! You can restore
+              {Number(params.bulkDeleted) !== 1 ? " them" : " it"} for 30 days from
+              the Delete menu.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {params.restored && (
+          <Alert className="mb-6 bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800">
+            <AlertDescription
+              data-testid="shifts-restored-message"
+              className="text-green-800 dark:text-green-200"
+            >
+              {params.restored} shift{Number(params.restored) !== 1 ? "s" : ""}{" "}
+              restored, with their signups.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Arrived from a link (e.g. an old notification) to a shift that
+            has since been deleted: /admin/shifts/[id] lands here. */}
+        {params.missing && (
+          <Alert className="mb-6 bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800">
+            <AlertDescription
+              data-testid="shift-missing-message"
+              className="text-amber-800 dark:text-amber-200"
+            >
+              That shift no longer exists. It may have been deleted, so the
+              roster is showing today instead.
             </AlertDescription>
           </Alert>
         )}
@@ -427,16 +463,6 @@ export default async function AdminShiftsPage({
           </div>
         </div>
 
-        {/* The day's report. Days without shifts offer it behind a prompt,
-            for events and cafe days run without rostered shifts. Keyed so a
-            new day or location never inherits the last one's figures. */}
-        <MealsServedInput
-          key={`day-report|${dateString}|${selectedLocation}`}
-          date={dateString}
-          location={selectedLocation}
-          hasShifts={shifts.length > 0}
-        />
-
         {/* Chef and FOH Manager - shown to volunteers on the calendar. Filled
             from the location's standard roster, changeable for this day.
             Keyed so switching day/location resets the editor's draft. */}
@@ -494,6 +520,20 @@ export default async function AdminShiftsPage({
         ) : (
           <ShiftsByTimeOfDay shifts={shifts} shiftIdToTypeName={shiftIdToTypeName} />
         )}
+
+        {/* The day's report, below the roster so the roster stays the first
+            thing on the page; it's filled in at the end of the day. Days
+            without shifts offer it behind a prompt, for events and cafe days
+            run without rostered shifts. Keyed so a new day or location never
+            inherits the last one's figures. */}
+        <div className="mt-8" data-testid="day-report-section">
+          <MealsServedInput
+            key={`day-report|${dateString}|${selectedLocation}`}
+            date={dateString}
+            location={selectedLocation}
+            hasShifts={shifts.length > 0}
+          />
+        </div>
       </PageContainer>
     </AdminPageWrapper>
   );

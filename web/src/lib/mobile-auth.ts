@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { prisma } from "@/lib/prisma";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 const ISSUER = "everybody-eats";
 const AUDIENCE = "mobile";
@@ -113,7 +114,7 @@ export function toMobileUser(
     name: user.name,
     email: user.email,
     role: user.role as "VOLUNTEER" | "ADMIN",
-    image: user.profilePhotoUrl,
+    image: apiPhotoUrl(user.id, user.profilePhotoUrl),
     profileComplete,
     agreementsAccepted: Boolean(
       user.volunteerAgreementAccepted && user.healthSafetyPolicyAccepted
@@ -126,7 +127,18 @@ export function toMobileUser(
  * Returns null if no valid token is present.
  */
 export async function getMobileUser(request: Request): Promise<MobileUser | null> {
-  const authHeader = request.headers.get("Authorization");
+  return getMobileUserFromHeaders(request.headers);
+}
+
+/**
+ * Like getMobileUser, for server components that only have the request
+ * headers (e.g. a page the app opens in a WebView with an Authorization
+ * header).
+ */
+export async function getMobileUserFromHeaders(
+  headers: Headers
+): Promise<MobileUser | null> {
+  const authHeader = headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) return null;
 
   const token = authHeader.slice(7);

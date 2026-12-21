@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { offerWaitlistPlaces } from "@/lib/waitlist-offers.server";
+import { deleteShiftsWithSnapshot } from "@/lib/services/shift-deletion";
+import { adminRosterHref } from "@/lib/admin-shift-links";
 import { format } from "date-fns";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
@@ -23,13 +26,18 @@ import {
   EditIcon,
   AlertTriangleIcon,
   Trash2Icon,
-  ChevronLeft,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DeleteShiftDialog } from "@/components/delete-shift-dialog";
 import { PageContainer } from "@/components/page-container";
 import { createNZDate, formatInNZT } from "@/lib/timezone";
 import { getShiftConfirmedCount } from "@/lib/placeholder-utils";
+import { parseAutoApprovalEnabled } from "@/lib/services/shift-service";
+import { AutoApprovalToggle } from "@/components/shift-creation/auto-approval-toggle";
+
+export const metadata: Metadata = {
+  title: "Edit shift",
+};
 
 type ShiftType = {
   id: string;
@@ -161,6 +169,9 @@ export default async function EditShiftPage({
           location,
           capacity,
           notes: notes ?? null,
+          autoApprovalEnabled: parseAutoApprovalEnabled(
+            formData.get("autoApprovalEnabled")
+          ),
         },
       });
     } catch {
@@ -185,16 +196,11 @@ export default async function EditShiftPage({
   async function deleteShift() {
     "use server";
 
-    try {
-      // First delete all signups for this shift
-      await prisma.signup.deleteMany({
-        where: { shiftId: id },
-      });
+    const actor = await getServerSession(authOptions);
+    if (actor?.user?.role !== "ADMIN") redirect("/dashboard");
 
-      // Then delete the shift
-      await prisma.shift.delete({
-        where: { id },
-      });
+    try {
+      await deleteShiftsWithSnapshot([id], actor.user.id);
     } catch {
       redirect(`/admin/shifts/${id}/edit?error=delete`);
     }
@@ -217,11 +223,7 @@ export default async function EditShiftPage({
 
   // Every way back out of this page returns to the shift's own day and
   // restaurant, keeping the roster filters the admin arrived with.
-  const backToShiftsParams = new URLSearchParams({
-    date: formatInNZT(shift.start, "yyyy-MM-dd"),
-  });
-  if (shift.location) backToShiftsParams.set("location", shift.location);
-  const backToShiftsHref = `/admin/shifts?${backToShiftsParams.toString()}`;
+  const backToShiftsHref = adminRosterHref(shift);
 
   // Format existing shift data for form defaults (in NZ timezone)
   const defaultValues = {
@@ -286,12 +288,6 @@ export default async function EditShiftPage({
           Delete Shift
         </Button>
       </DeleteShiftDialog>
-      <Button asChild variant="outline" size="sm">
-        <Link href={backToShiftsHref}>
-          <ChevronLeft className="h-4 w-4" />
-          Back to shifts
-        </Link>
-      </Button>
     </>
   );
 
@@ -300,6 +296,7 @@ export default async function EditShiftPage({
       title="Edit shift"
       description={description}
       actions={headerActions}
+      breadcrumbs={[{ label: "Manage Shifts", href: backToShiftsHref }]}
     >
       <PageContainer testid="edit-shift-page">
         {errorMessage && (
@@ -536,6 +533,10 @@ export default async function EditShiftPage({
                     </p>
                   )}
                 </div>
+
+                <AutoApprovalToggle
+                  defaultEnabled={shift.autoApprovalEnabled}
+                />
               </div>
 
               {/* Signup Summary */}

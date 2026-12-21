@@ -68,8 +68,8 @@ export function DeleteShiftDialog({
             Delete Shift
           </ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
-            Are you sure you want to delete this shift? This action cannot be
-            undone.
+            Are you sure you want to delete this shift? You can restore it for
+            30 days.
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
@@ -118,8 +118,8 @@ export function DeleteShiftDialog({
           <Alert>
             <AlertTriangleIcon className="h-4 w-4" />
             <AlertDescription>
-              This will permanently delete the shift and all associated data.
-              This action cannot be undone.
+              This removes the shift and its signups. To undo, use Restore deleted
+              shifts in the schedule&apos;s Delete menu.
             </AlertDescription>
           </Alert>
         </div>

@@ -12,6 +12,7 @@ import {
   achievementTargetLabel,
   parseAchievementCriteria,
 } from "@/lib/achievement-utils";
+import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 type AchievementItem = {
   id: string;
@@ -43,6 +44,7 @@ function toAchievementItem(ua: {
 }): AchievementItem {
   return { ...ua.achievement, unlockedAt: ua.unlockedAt.toISOString() };
 }
+import { displayHours } from "@/lib/volunteer-hours";
 
 type FriendshipStatus =
   | "SELF"
@@ -198,7 +200,7 @@ export async function GET(
       },
     }),
     prisma.$queryRaw<[{ hours: number }]>`
-      SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (sh."end" - sh.start)) / 3600), 0)::float as hours
+      SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (sh."end" - sh.start))) / 3600, 0)::float as hours
       FROM "Signup" s
       JOIN "Shift" sh ON s."shiftId" = sh.id
       WHERE s."userId" = ${targetId}
@@ -517,10 +519,10 @@ export async function GET(
       id: target.id,
       name: displayName,
       firstName: target.firstName ?? target.name?.split(" ")[0] ?? "Volunteer",
-      profilePhotoUrl: target.profilePhotoUrl ?? undefined,
+      profilePhotoUrl: apiPhotoUrl(target.id, target.profilePhotoUrl) ?? undefined,
       grade,
       totalShifts,
-      hoursVolunteered: Math.round(hoursResult[0].hours),
+      hoursVolunteered: displayHours(hoursResult[0].hours),
       friendshipStatus,
       friendRequestId: incomingRequestId,
       allowFriendRequests: target.allowFriendRequests,

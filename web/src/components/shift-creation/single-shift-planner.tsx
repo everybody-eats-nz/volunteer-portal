@@ -2,14 +2,16 @@
 
 import React from "react";
 import { useFormStatus } from "react-dom";
-import { format, isBefore, startOfDay } from "date-fns";
+import { format } from "date-fns";
 import {
   CalendarIcon,
   CheckIcon,
   Loader2,
+  MapPinIcon,
   PlusIcon,
   SparklesIcon,
 } from "lucide-react";
+import { PastShiftsToggle } from "./past-shifts-toggle";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -32,13 +34,23 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { formatInNZT } from "@/lib/timezone";
 import { PlannerSection } from "./planner-section";
 import { RunSheet, RunSheetLine } from "./run-sheet";
+import { AutoApprovalToggle } from "./auto-approval-toggle";
+import {
+  PopupVenueDialog,
+  type AddPopupVenueAction,
+} from "./popup-venue-dialog";
+import type { VenueOption } from "@/lib/popup-venue-shared";
 import {
   ShiftTypeOption,
   TemplateOption,
@@ -48,10 +60,15 @@ import {
 interface SingleShiftPlannerProps {
   shiftTypes: ShiftTypeOption[];
   templates: TemplateOption[];
-  locations: readonly string[];
+  venues: readonly VenueOption[];
   action: (formData: FormData) => Promise<void>;
   createShiftTypeAction: (formData: FormData) => Promise<void>;
+  addPopupVenueAction: AddPopupVenueAction;
 }
+
+// Select value for the "New pop-up venue" item: opens the dialog rather than
+// becoming the shift's location.
+const NEW_POPUP_VENUE = "__new-popup-venue__";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -78,10 +95,15 @@ function SubmitButton() {
 export function SingleShiftPlanner({
   shiftTypes,
   templates,
-  locations,
+  venues: serverVenues,
   action,
   createShiftTypeAction,
+  addPopupVenueAction,
 }: SingleShiftPlannerProps) {
+  // Venues added from this page since it loaded. Merged over the server's
+  // list rather than copied from it, so a revalidated list still shows.
+  const [addedVenues, setAddedVenues] = React.useState<VenueOption[]>([]);
+  const [popupDialogOpen, setPopupDialogOpen] = React.useState(false);
   const [shiftTypeId, setShiftTypeId] = React.useState("");
   const [location, setLocation] = React.useState("");
   const [date, setDate] = React.useState<Date | undefined>();
@@ -93,6 +115,7 @@ export function SingleShiftPlanner({
     string | null
   >(null);
   const [attempted, setAttempted] = React.useState(false);
+  const [allowPast, setAllowPast] = React.useState(false);
 
   const applyTemplate = (template: TemplateOption) => {
     if (appliedTemplateId === template.id) {
@@ -119,15 +142,47 @@ export function SingleShiftPlanner({
       t.endTime === endTime
   );
 
+  const venues = React.useMemo(() => {
+    const known = new Set(serverVenues.map((venue) => venue.name));
+    return [
+      ...serverVenues,
+      ...addedVenues.filter((venue) => !known.has(venue.name)),
+    ].sort((a, b) => a.name.localeCompare(b.name));
+  }, [serverVenues, addedVenues]);
+  const restaurants = venues.filter((venue) => !venue.isPopup);
+  const popupVenues = venues.filter((venue) => venue.isPopup);
+  const selectedVenue = venues.find((venue) => venue.name === location);
+
+  const handleLocationChange = (value: string) => {
+    // Inside a form, Radix mirrors the Select into a hidden native <select>.
+    // Selecting a venue that was only just added changes the value before its
+    // native option exists, so that <select> reports "" and would clear the
+    // choice straight away. "" is never a real choice, so ignore it.
+    if (!value) return;
+    if (value === NEW_POPUP_VENUE) setPopupDialogOpen(true);
+    else setLocation(value);
+  };
+
+  const handlePopupVenueReady = (venue: VenueOption) => {
+    setAddedVenues((current) =>
+      current.some((v) => v.name === venue.name) ? current : [...current, venue]
+    );
+    setLocation(venue.name);
+  };
+
   const shiftTypeName = shiftTypes.find((t) => t.id === shiftTypeId)?.name;
   const capacityNumber = Number.parseInt(capacity, 10);
-  const dateInPast = date ? isBefore(date, startOfDay(new Date())) : false;
+  // Compared as NZ wall-clock strings, matching how the server reads them
+  const nowNZ = formatInNZT(new Date(), "yyyy-MM-dd HH:mm");
+  const isPast = date
+    ? `${format(date, "yyyy-MM-dd")} ${startTime || "23:59"}` <= nowNZ
+    : false;
 
   const warnings: string[] = [];
   if (!shiftTypeId) warnings.push("Choose a shift type");
   if (!location) warnings.push("Choose a location");
   if (!date) warnings.push("Pick a date");
-  else if (dateInPast) warnings.push("The date is in the past");
+  if (isPast && !allowPast) warnings.push("Confirm this past shift");
   if (!startTime || !endTime) warnings.push("Set start and end times");
   else if (endTime <= startTime)
     warnings.push("End time must be after start time");
@@ -207,7 +262,7 @@ export function SingleShiftPlanner({
         <PlannerSection
           step="Step 1"
           title="Role and location"
-          description="What volunteers will do, and at which restaurant."
+          description="What volunteers will do, and where."
           headerAside={
             <Dialog>
               <DialogTrigger asChild>
@@ -295,23 +350,69 @@ export function SingleShiftPlanner({
                 Location *
               </Label>
               <input type="hidden" name="location" value={location} />
-              <Select value={location} onValueChange={setLocation}>
+              <Select value={location} onValueChange={handleLocationChange}>
                 <SelectTrigger
                   className="h-11 w-full rounded-xl"
                   data-testid="shift-location-select"
                 >
-                  <SelectValue placeholder="Choose a restaurant..." />
+                  <SelectValue placeholder="Choose a venue..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {locations.map((loc) => (
-                    <SelectItem key={loc} value={loc}>
-                      {loc}
-                    </SelectItem>
-                  ))}
+                  {popupVenues.length > 0 ? (
+                    <>
+                      <SelectGroup>
+                        <SelectLabel>Restaurants</SelectLabel>
+                        {restaurants.map((venue) => (
+                          <SelectItem key={venue.name} value={venue.name}>
+                            {venue.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                      <SelectSeparator />
+                      <SelectGroup>
+                        <SelectLabel>Pop-up venues</SelectLabel>
+                        {popupVenues.map((venue) => (
+                          <SelectItem key={venue.name} value={venue.name}>
+                            {venue.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </>
+                  ) : (
+                    restaurants.map((venue) => (
+                      <SelectItem key={venue.name} value={venue.name}>
+                        {venue.name}
+                      </SelectItem>
+                    ))
+                  )}
+                  <SelectSeparator />
+                  <SelectItem
+                    value={NEW_POPUP_VENUE}
+                    className="font-medium text-forest-600 focus:text-forest-700 dark:text-forest-200 dark:focus:text-forest-100"
+                    data-testid="shift-location-new-popup"
+                  >
+                    <PlusIcon className="text-current" />
+                    New pop-up venue...
+                  </SelectItem>
                 </SelectContent>
               </Select>
+              {selectedVenue && (
+                <p
+                  className="flex items-start gap-1.5 text-sm text-muted-foreground"
+                  data-testid="shift-location-address"
+                >
+                  <MapPinIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{selectedVenue.address}</span>
+                </p>
+              )}
             </div>
           </div>
+          <PopupVenueDialog
+            open={popupDialogOpen}
+            onOpenChange={setPopupDialogOpen}
+            action={addPopupVenueAction}
+            onVenueReady={handlePopupVenueReady}
+          />
         </PlannerSection>
 
         <PlannerSection
@@ -319,8 +420,11 @@ export function SingleShiftPlanner({
           title="Date and time"
           description="All times are New Zealand time."
         >
-          <div className="grid gap-5 sm:grid-cols-3">
-            <div className="space-y-2">
+          {/* Date gets its own row until there's room for all three: the
+              date button needs ~11rem and the planner column is narrow next
+              to the run sheet. */}
+          <div className="grid grid-cols-2 gap-5 xl:grid-cols-3">
+            <div className="col-span-2 space-y-2 xl:col-span-1">
               <Label className="text-sm font-medium">Date *</Label>
               <Popover>
                 <PopoverTrigger asChild>
@@ -342,7 +446,6 @@ export function SingleShiftPlanner({
                     selected={date}
                     onSelect={setDate}
                     autoFocus
-                    disabled={{ before: new Date() }}
                   />
                 </PopoverContent>
               </Popover>
@@ -383,12 +486,19 @@ export function SingleShiftPlanner({
               />
             </div>
           </div>
+          {isPast && (
+            <PastShiftsToggle
+              checked={allowPast}
+              onChange={setAllowPast}
+              label="This shift has already started. Create it anyway"
+            />
+          )}
         </PlannerSection>
 
         <PlannerSection
           step="Step 3"
-          title="Capacity and notes"
-          description="How many volunteers you need, plus anything they should know."
+          title="Capacity, notes and approval"
+          description="How many volunteers you need, anything they should know, and whether signups are approved automatically."
         >
           <div className="space-y-5">
             <div className="max-w-[12rem] space-y-2">
@@ -424,6 +534,7 @@ export function SingleShiftPlanner({
                 data-testid="shift-notes-textarea"
               />
             </div>
+            <AutoApprovalToggle />
           </div>
         </PlannerSection>
       </div>

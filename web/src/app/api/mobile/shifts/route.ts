@@ -14,6 +14,7 @@ import { visibleSignupsWhere } from "@/lib/signup-visibility";
 import { getShiftDayThemes } from "@/lib/shift-day-themes.server";
 import { toDayThemeLabelMap } from "@/lib/shift-day-themes";
 import { getDayLeadsForShifts } from "@/lib/day-leads.server";
+import { createApiPhotoUrlResolver } from "@/lib/profile-photo-urls";
 
 const DEFAULT_PAGE_SIZE = 15;
 
@@ -331,6 +332,7 @@ export async function GET(request: Request) {
     bucket.set(friend.id, friend);
   };
 
+  const photoUrl = createApiPhotoUrlResolver();
   for (const signup of visibleSignups) {
     const friend: FriendSummary = {
       id: signup.user.id,
@@ -338,7 +340,7 @@ export async function GET(request: Request) {
         signup.user.name ??
         [signup.user.firstName, signup.user.lastName].filter(Boolean).join(" ") ??
         "Volunteer",
-      profilePhotoUrl: signup.user.profilePhotoUrl,
+      profilePhotoUrl: photoUrl(signup.user.id, signup.user.profilePhotoUrl),
       isFriend: friendIds.has(signup.user.id),
       status: signup.status === "CONFIRMED" ? "CONFIRMED" : "PENDING",
     };

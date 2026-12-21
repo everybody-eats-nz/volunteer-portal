@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
+import { loadErrorKind, type LoadErrorKind } from "@/lib/load-error";
 import type { Shift, ShiftSignup } from "@/lib/dummy-data";
 import { queryKeys } from "@/lib/query-keys";
 import type { DayLeads } from "@/hooks/use-shifts";
@@ -32,6 +33,11 @@ type ShiftDetailResponse = {
   waitlistOfferExpiresAt?: string | null;
   /** Server-formatted NZ deadline, e.g. "3:34PM today". */
   waitlistOfferExpiresLabel?: string | null;
+  /**
+   * The team put this volunteer on the waitlist and they haven't said they
+   * want to stay. Missing from older servers, which never ask.
+   */
+  waitlistNeedsConfirmation?: boolean;
   notes: string | null;
   /**
    * Every active signup, for counting. Volunteers the viewer may not see are
@@ -129,6 +135,8 @@ type UseShiftDetailReturn = {
   waitlistOfferExpiresAt: string | null;
   /** How that deadline reads, worded server-side in NZ time. */
   waitlistOfferExpiresLabel: string | null;
+  /** Asked to keep a waitlist place the team put them in. */
+  waitlistNeedsConfirmation: boolean;
   /** Marketing CMS events at this restaurant on the shift's day */
   events: ShiftEvent[];
   /** The Chef and FOH Manager running the shift's day, by first name */
@@ -139,6 +147,8 @@ type UseShiftDetailReturn = {
   eligibility: ShiftEligibility | null;
   isLoading: boolean;
   error: string | null;
+  /** Why the detail load failed (gone, offline or a server error), from the raw error. */
+  errorKind: LoadErrorKind | null;
   refresh: () => Promise<void>;
 };
 
@@ -206,6 +216,7 @@ export function useShiftDetail(shiftId: string | undefined): UseShiftDetailRetur
     waitlistCount: data?.waitlistCount ?? 0,
     waitlistOfferExpiresAt: data?.waitlistOfferExpiresAt ?? null,
     waitlistOfferExpiresLabel: data?.waitlistOfferExpiresLabel ?? null,
+    waitlistNeedsConfirmation: data?.waitlistNeedsConfirmation ?? false,
     events: data?.events ?? [],
     dayLeads: data?.dayLeads ?? null,
     periodFriends,
@@ -216,6 +227,7 @@ export function useShiftDetail(shiftId: string | undefined): UseShiftDetailRetur
         ? detail.error.message
         : "Failed to load shift details"
       : null,
+    errorKind: detail.error ? loadErrorKind(detail.error) : null,
     refresh: async () => {
       await Promise.all([detail.refetch(), concurrent.refetch()]);
     },

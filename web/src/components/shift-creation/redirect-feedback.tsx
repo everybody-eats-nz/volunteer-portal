@@ -14,10 +14,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   startdate: "The start date is not valid.",
   enddate: "The end date is not valid.",
   range: "The end time must be after the start time.",
-  past: "Shifts must start in the future.",
+  past: "That start time has passed. Tick the past shift box to create it anyway.",
   date_range: "The end date must be after the start date.",
   no_shifts:
-    "No shifts were created: every matching day was in the past or outside the range.",
+    "No shifts were created: no selected day fell inside the range, or they had all passed. To add past shifts, tick \"Include past shifts\".",
   create: "The shift could not be saved. Please try again.",
   bulk_create: "The schedule could not be saved. Please try again.",
   template_create: "The template could not be saved. Please try again.",

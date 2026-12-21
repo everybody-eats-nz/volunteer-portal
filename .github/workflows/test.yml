@@ -30,21 +30,8 @@ env:
   SUPABASE_SERVICE_ROLE_KEY: dummy-service-role-key-for-ci-build
 
 jobs:
-  # Dependabot PRs pause here until a reviewer approves the run in the
-  # dependabot-approval environment. Skipped (and so a no-op) for everyone else.
-  approve:
-    name: Approve Dependabot run
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    environment: dependabot-approval
-    steps:
-      - run: echo "Approved"
-
   test:
     name: Playwright Tests
-    needs: approve
-    # Run when the approval gate passed or was skipped, not when it was rejected.
-    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -147,8 +134,7 @@ jobs:
           retention-days: 1
 
   merge-reports:
-    # Nothing to merge when the approval gate stopped the tests from running.
-    if: ${{ always() && needs.test.result != 'skipped' }}
+    if: always()
     needs: [test]
     runs-on: ubuntu-latest
     steps:
@@ -240,10 +226,7 @@ jobs:
     steps:
       - name: Check all jobs
         run: |
-          if [[ "${{ needs.test.result }}" == "skipped" ]]; then
-            echo "❌ Tests did not run (Dependabot approval rejected)"
-            exit 1
-          elif [[ "${{ needs.test.result }}" == "failure" || "${{ needs.merge-reports.result }}" == "failure" ]]; then
+          if [[ "${{ needs.test.result }}" == "failure" || "${{ needs.merge-reports.result }}" == "failure" ]]; then
             echo "❌ Tests failed"
             exit 1
           elif [[ "${{ needs.test.result }}" == "cancelled" || "${{ needs.merge-reports.result }}" == "cancelled" ]]; then
