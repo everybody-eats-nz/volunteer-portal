@@ -1,5 +1,6 @@
 import { test, expect } from "./base";
 import type { Page } from "@playwright/test";
+import { gotoSettled } from "./helpers/streaming";
 
 // Helper function to wait for page to load completely
 async function waitForPageLoad(page: Page) {
@@ -19,7 +20,7 @@ test.describe("Login Page", () => {
     // never shows. With the cookie already set, every response reuses it.
     // Same race as profile-change-password.spec.ts (#1439).
     await page.request.get("/api/auth/csrf");
-    await page.goto("/login");
+    await gotoSettled(page, "/login");
     await waitForPageLoad(page);
   });
 
@@ -303,7 +304,7 @@ test.describe("Login Page", () => {
       page,
     }) => {
       // Navigate to login page with registration success parameter
-      await page.goto("/login?message=registration-success");
+      await gotoSettled(page, "/login?message=registration-success");
       await waitForPageLoad(page);
 
       // Check for success message
@@ -501,7 +502,7 @@ test.describe("Email casing", () => {
     });
     expect(response.ok()).toBeTruthy();
 
-    await page.goto("/login");
+    await gotoSettled(page, "/login");
     await page.waitForLoadState("load");
     await page.getByTestId("email-input").fill(email.toUpperCase());
     await page.getByTestId("password-input").fill("Test123456");
@@ -521,7 +522,7 @@ test.describe("Email casing", () => {
     });
     expect(response.ok()).toBeTruthy();
 
-    await page.goto("/login");
+    await gotoSettled(page, "/login");
     await page.waitForLoadState("load");
     await page.getByTestId("email-input").fill(storedEmail.toLowerCase());
     await page.getByTestId("password-input").fill("Test123456");

@@ -1,4 +1,5 @@
 import { test, expect } from "./base";
+import { gotoSettled } from "./helpers/streaming";
 import {
   createTestUser,
   deleteTestUsers,
@@ -25,7 +26,7 @@ test.describe("Login reactivation flow", () => {
   test("shows the reactivation banner and reactivates on submit", async ({
     page,
   }) => {
-    await page.goto("/login");
+    await gotoSettled(page, "/login");
     await page.waitForLoadState("load");
 
     // Fill credentials for the archived user

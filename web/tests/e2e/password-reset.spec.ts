@@ -2,6 +2,7 @@ import { test, expect } from "./base";
 import type { Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { logout } from "./helpers/auth";
+import { gotoSettled } from "./helpers/streaming";
 
 // Helper function to wait for page to load completely
 async function waitForPageLoad(page: Page) {
@@ -78,7 +79,7 @@ async function createUserWithResetToken(
 }
 
 async function signInWithPassword(page: Page, email: string, password: string) {
-  await page.goto("/login");
+  await gotoSettled(page, "/login");
   await waitForPageLoad(page);
   await page.getByTestId("email-input").fill(email);
   await page.getByTestId("password-input").fill(password);
@@ -514,7 +515,7 @@ test.describe("Password Reset Flow", () => {
 
   test.describe("Login Page Integration", () => {
     test("should have forgot password link on login page", async ({ page }) => {
-      await page.goto("/login");
+      await gotoSettled(page, "/login");
       await waitForPageLoad(page);
 
       const forgotPasswordLink = page.getByText("Forgot password?");
@@ -527,7 +528,7 @@ test.describe("Password Reset Flow", () => {
     });
 
     test("should show password reset success message", async ({ page }) => {
-      await page.goto("/login?message=password-reset-success");
+      await gotoSettled(page, "/login?message=password-reset-success");
       await waitForPageLoad(page);
 
       // Should show success message

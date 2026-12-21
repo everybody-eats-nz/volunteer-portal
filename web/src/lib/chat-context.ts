@@ -1,4 +1,4 @@
-import type { ModelMessage } from "ai";
+import type { SystemModelMessage } from "ai";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_SYSTEM_PROMPT, resolveChatModel } from "@/lib/chat-model";
 
@@ -246,7 +246,8 @@ export async function getVolunteerChatContext(userId: string): Promise<string> {
 }
 
 /**
- * Compose the two system messages sent to the model.
+ * Compose the two system messages sent to the model. Pass them as
+ * `instructions`: the AI SDK rejects system messages inside `messages`.
  *
  * The static message carries an Anthropic prompt-cache breakpoint (via the
  * OpenRouter provider), so the expensive part — the whole knowledge base — is
@@ -256,7 +257,7 @@ export async function getVolunteerChatContext(userId: string): Promise<string> {
 export function buildChatSystemMessages(
   staticCtx: StaticChatContext,
   volunteerContext: string,
-): ModelMessage[] {
+): SystemModelMessage[] {
   const staticSystem = [
     staticCtx.systemPrompt,
     staticCtx.locationsContext,

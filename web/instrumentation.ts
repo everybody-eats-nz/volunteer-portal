@@ -3,8 +3,8 @@ import type { Instrumentation } from "next";
 export async function register() {
   // PostHog server client is lazily created in src/lib/posthog-server.ts on
   // first use. Here we only wire up LLM analytics: the AI SDK emits gen_ai.*
-  // OpenTelemetry spans (via experimental_telemetry on streamText /
-  // generateText), and PostHogSpanProcessor ships them to PostHog as
+  // OpenTelemetry spans for streamText / generateText through the integration
+  // registered below, and PostHogSpanProcessor ships them to PostHog as
   // $ai_generation events with tokens, latency, and cost.
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return;
@@ -12,6 +12,8 @@ export async function register() {
   const { NodeSDK } = await import("@opentelemetry/sdk-node");
   const { resourceFromAttributes } = await import("@opentelemetry/resources");
   const { PostHogSpanProcessor } = await import("@posthog/ai/otel");
+  const { registerTelemetry } = await import("ai");
+  const { OpenTelemetry } = await import("@ai-sdk/otel");
 
   const sdk = new NodeSDK({
     resource: resourceFromAttributes({
@@ -25,6 +27,18 @@ export async function register() {
     ],
   });
   sdk.start();
+
+  registerTelemetry(
+    new OpenTelemetry({
+      // PostHog attributes a generation to a person through this attribute.
+      enrichSpan: ({ runtimeContext }) => {
+        const distinctId = runtimeContext?.posthog_distinct_id;
+        return typeof distinctId === "string"
+          ? { "ai.telemetry.metadata.posthog_distinct_id": distinctId }
+          : undefined;
+      },
+    }),
+  );
 }
 
 export const onRequestError: Instrumentation.onRequestError = async (
