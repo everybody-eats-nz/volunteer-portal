@@ -1,3 +1,9 @@
+## [0.222.11] - 2026-12-23
+
+### Changes
+- chore(deps): bump parse5 from 8.0.1 to 8.1.1 in /web ([#1496](https://github.com/everybody-eats-nz/volunteer-portal/pull/1496)) by @dependabot[bot]
+
+
 ## [0.222.10] - 2026-12-21
 
 ### Changes
