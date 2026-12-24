@@ -20,7 +20,7 @@ import type { Metadata } from "next";
 import { buildPageMetadata } from "@/lib/seo";
 import { getBaseUrl } from "@/lib/utils";
 import { ShareShiftButton } from "@/components/share-shift-button";
-import { isDayKey, type ShiftDayThemeMap } from "@/lib/shift-day-themes";
+import { isDayKey } from "@/lib/shift-day-themes";
 import { getShiftDayThemes } from "@/lib/shift-day-themes.server";
 
 type SessionFilter = "day" | "evening" | undefined;
@@ -43,7 +43,7 @@ export async function generateMetadata({
     : params.location;
   const sessionFilter = parseSession(params.session);
 
-  if (!dateParam) {
+  if (!dateParam || !isDayKey(dateParam)) {
     return buildPageMetadata({
       title: "Pick a day to volunteer",
       description:
@@ -53,17 +53,7 @@ export async function generateMetadata({
     });
   }
 
-  let selectedDate: Date;
-  try {
-    selectedDate = parseISOInNZT(dateParam);
-  } catch {
-    return buildPageMetadata({
-      title: "Volunteer shifts",
-      description: "Browse upcoming volunteer shifts at Everybody Eats.",
-      path: "/shifts/details",
-      noIndex: true,
-    });
-  }
+  const selectedDate = parseISOInNZT(dateParam);
 
   const decodedLocation = locationParam
     ? decodeURIComponent(locationParam)
@@ -123,10 +113,12 @@ export default async function ShiftDetailsPage({
     : params.location;
   const sessionFilter = parseSession(params.session);
 
-  if (!dateParam) {
+  // Crawlers send junk here (`?date=413289646`). parseISOInNZT doesn't throw on
+  // it, so an unchecked value reaches Prisma as an Invalid Date.
+  if (!dateParam || !isDayKey(dateParam)) {
     return (
       <PageContainer>
-        <div className="text-center py-20">
+        <div className="text-center py-20" data-testid="no-date-selected">
           <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-forest-500/10 dark:bg-cream-50/10 flex items-center justify-center">
             <Calendar className="w-8 h-8 text-forest-500 dark:text-cream-50/70" />
           </div>
@@ -152,13 +144,11 @@ export default async function ShiftDetailsPage({
   // Resolve the address fresh so a newly created location shows immediately.
   const [locationAddresses, dayThemeMap] = await Promise.all([
     getLocationAddresses(),
-    isDayKey(dateParam)
-      ? getShiftDayThemes({
-          fromDayKey: dateParam,
-          toDayKey: dateParam,
-          locations: selectedLocation ? [selectedLocation] : undefined,
-        })
-      : Promise.resolve<ShiftDayThemeMap>({}),
+    getShiftDayThemes({
+      fromDayKey: dateParam,
+      toDayKey: dateParam,
+      locations: selectedLocation ? [selectedLocation] : undefined,
+    }),
   ]);
   // The day's theme per location ("Christmas Lunch"), or that it's closed.
   // With no location picked every restaurant's is listed, so each one is

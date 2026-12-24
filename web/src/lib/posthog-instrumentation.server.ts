@@ -47,16 +47,26 @@ export async function startLlmAnalytics(): Promise<void> {
   );
 }
 
-/** Reports an error Next caught while handling a request. */
+/**
+ * Reports an error Next caught while handling a request, with the route it hit.
+ * Sends the route pattern (`/surveys/[token]`), not the URL: real paths and
+ * query strings can hold survey and password reset tokens.
+ */
 export function captureRequestError(
   error: unknown,
   request: Parameters<Instrumentation.onRequestError>[1],
+  context: Parameters<Instrumentation.onRequestError>[2],
 ): void {
   if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return;
 
   getPostHogServer().captureException(
     error instanceof Error ? error : new Error(String(error)),
     browserDistinctId(request.headers.cookie),
+    {
+      route: context.routePath,
+      route_type: context.routeType,
+      method: request.method,
+    },
   );
 }
 

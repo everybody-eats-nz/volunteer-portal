@@ -3,6 +3,7 @@ import { startOfDay, endOfDay } from "date-fns";
 import { requireMobileAdmin } from "@/lib/mobile-auth";
 import { prisma } from "@/lib/prisma";
 import { formatInNZT, parseISOInNZT, toUTC } from "@/lib/timezone";
+import { isDayKey } from "@/lib/shift-day-themes";
 import { apiPhotoUrl } from "@/lib/profile-photo-urls";
 
 /**
@@ -25,6 +26,13 @@ export async function GET(req: Request) {
   const dateParam =
     url.searchParams.get("date") ?? formatInNZT(new Date(), "yyyy-MM-dd");
   const location = url.searchParams.get("location") ?? undefined;
+
+  if (!isDayKey(dateParam)) {
+    return NextResponse.json(
+      { error: "Date must be a valid YYYY-MM-DD day" },
+      { status: 400 }
+    );
+  }
 
   const nzDate = parseISOInNZT(dateParam);
   const startUTC = toUTC(startOfDay(nzDate));
