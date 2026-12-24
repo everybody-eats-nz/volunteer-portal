@@ -134,7 +134,8 @@ No downtime. Uploads made part-way through are caught by the second copy.
 5. Upload a profile photo and a resource, watch a Served video, and open some
    older photos. Older ones still load from Supabase until step 5.
 
-**To go back:** set `STORAGE_PROVIDER=supabase` and redeploy. Photos uploaded
+**To go back:** set `STORAGE_PROVIDER=supabase` and redeploy. The same image works
+both ways, because both storage addresses are built into it. Photos uploaded
 meanwhile keep loading from R2, so leave the bucket there. Videos made meanwhile
 are rendered again when someone asks.
 
@@ -155,6 +156,11 @@ throughout.
 6. Start the portal. The log should say "No pending migrations to apply".
 7. Sign in, sign up for a shift and cancel it, and open the admin dashboard.
 8. Run a backup and see it arrive in R2.
+
+From now on the container brings the database up to date as it starts, before it
+answers its health check. It has about three minutes for that. A migration that
+needs longer gets the new container stopped, so give that one a longer
+`--start-period` in the `Dockerfile` first.
 
 **To go back before step 6:** put `DATABASE_URL`, `DIRECT_URL` and
 `PROD_DIRECT_URL` back, take `RUN_MIGRATIONS_ON_START` out and start the portal.

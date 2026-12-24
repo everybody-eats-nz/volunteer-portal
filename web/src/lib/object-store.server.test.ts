@@ -146,8 +146,10 @@ describe("R2", () => {
     const store = getObjectStore();
     await store.upload("year-in-review", "u/1.mp4", Buffer.from("v"), {
       contentType: "video/mp4",
+      maxAge: 60,
       overwrite: true,
     });
+    expect(sent().headers.get("cache-control")).toBe("private, max-age=60");
     expect(sent().url).toBe(
       "https://account.r2.cloudflarestorage.com/portal-private/year-in-review/u/1.mp4"
     );

@@ -201,7 +201,9 @@ const r2Store: ObjectStore = {
         "Content-Type": contentType,
         ...(maxAge === undefined
           ? {}
-          : { "Cache-Control": `public, max-age=${maxAge}` }),
+          : {
+              "Cache-Control": `${PRIVATE_BUCKETS.has(bucket) ? "private" : "public"}, max-age=${maxAge}`,
+            }),
       },
     });
     // 404 on a write means the bucket itself doesn't exist.
