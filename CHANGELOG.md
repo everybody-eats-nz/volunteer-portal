@@ -1,3 +1,9 @@
+## [0.222.12] - 2026-12-24
+
+### Changes
+- fix(shifts): reject invalid dates before querying shifts ([#1497](https://github.com/everybody-eats-nz/volunteer-portal/pull/1497)) by @malinmalliyawadu
+
+
 ## [0.222.11] - 2026-12-23
 
 ### Changes
