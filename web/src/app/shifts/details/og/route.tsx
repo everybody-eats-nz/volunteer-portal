@@ -9,6 +9,7 @@ import {
   SPOT_TAKING_STATUSES,
 } from "@/lib/placeholder-utils";
 import { formatInNZT, parseISOInNZT, toUTC } from "@/lib/timezone";
+import { isDayKey } from "@/lib/shift-day-themes";
 import { loadBrandFonts } from "@/lib/og-fonts";
 import { getLogoDataUrl } from "@/lib/og-logo";
 import { getOgBackgroundDataUrl } from "@/lib/og-background";
@@ -57,16 +58,11 @@ export async function GET(request: Request) {
 
   const fonts = await loadBrandFonts();
 
-  if (!dateParam) {
+  if (!dateParam || !isDayKey(dateParam)) {
     return fallbackImage("Everybody Eats", fonts);
   }
 
-  let selectedDate: Date;
-  try {
-    selectedDate = parseISOInNZT(dateParam);
-  } catch {
-    return fallbackImage("Everybody Eats", fonts);
-  }
+  const selectedDate = parseISOInNZT(dateParam);
 
   const startUTC = toUTC(startOfDay(selectedDate));
   const endUTC = toUTC(endOfDay(selectedDate));

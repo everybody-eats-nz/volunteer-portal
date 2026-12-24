@@ -55,7 +55,11 @@ export default async function AdminShiftsPage({
 
   // Parse search parameters (handle dates consistently in NZ timezone)
   const today = formatInNZT(new Date(), "yyyy-MM-dd");
-  const dateString = (params.date as string) || today;
+  // Anything that isn't a real day falls back to today
+  const dateString =
+    typeof params.date === "string" && isDayKey(params.date)
+      ? params.date
+      : today;
   const selectedLocation =
     (params.location as LocationOption) || DEFAULT_LOCATION;
 
