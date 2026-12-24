@@ -7,7 +7,7 @@ import { extractOwnBucketPath } from "@/lib/storage-utils";
 /**
  * POST /api/mobile/profile/photo
  *
- * Upload a profile photo to Supabase Storage and save the URL.
+ * Upload a profile photo to file storage and save the URL.
  * Accepts multipart/form-data with a "photo" field.
  */
 export async function POST(request: Request) {

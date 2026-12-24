@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
-import { deleteFile, extractFilePathFromUrl, STORAGE_BUCKET } from "@/lib/storage";
+import { deleteFile, STORAGE_BUCKET } from "@/lib/storage";
+import { extractOwnBucketPath } from "@/lib/storage-utils";
 import { parseAnnouncementCategory } from "@/lib/announcement-categories";
 
 /**
@@ -82,9 +83,12 @@ export async function DELETE(
     return NextResponse.json({ error: "Announcement not found" }, { status: 404 });
   }
 
-  // Delete the image from Supabase if one exists
+  // Delete the image from storage if one exists
   if (announcement.imageUrl) {
-    const filePath = extractFilePathFromUrl(announcement.imageUrl);
+    const filePath = extractOwnBucketPath(
+      announcement.imageUrl,
+      STORAGE_BUCKET
+    );
     if (filePath) {
       await deleteFile(filePath, STORAGE_BUCKET).catch((err) => {
         console.warn("Could not delete announcement image:", err);

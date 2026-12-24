@@ -10,6 +10,11 @@ import path from "node:path";
 // (ENOENT .next/package.json). The Docker workflow sets BUILD_STANDALONE=1.
 const standalone = process.env.BUILD_STANDALONE === "1";
 
+// Public address of the file storage bucket (Cloudflare R2). Image hosts are
+// fixed when the app is built, so this has to be set before the build that
+// will show photos from there.
+const storageUrl = process.env.NEXT_PUBLIC_STORAGE_URL;
+
 const nextConfig: NextConfig = {
   // Self-contained build output for Docker deployment (opt-in via env)
   ...(standalone
@@ -63,6 +68,7 @@ const nextConfig: NextConfig = {
         hostname: "**.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
+      ...(storageUrl ? [new URL("/**", storageUrl)] : []),
     ],
   },
 

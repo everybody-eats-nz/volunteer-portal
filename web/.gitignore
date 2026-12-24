@@ -50,3 +50,6 @@ next-env.d.ts
 
 # Remotion bundle of the Year in mahi video (npm run video:bundle)
 /remotion-bundle/
+
+# Database copies (scripts/move-off-supabase): volunteers' personal details
+*.dump

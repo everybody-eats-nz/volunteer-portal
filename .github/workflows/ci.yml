@@ -95,6 +95,51 @@ jobs:
       - name: Build application
         run: npm run build
 
+  # The runtime image can apply migrations itself as it starts, for a database
+  # GitHub can't reach. Nothing else builds the Dockerfile before main, so prove
+  # that part here, on the Postgres major version production is heading for.
+  migrations-image:
+    name: Migrations image
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: volunteer-portal
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Build the migrations stage
+        run: |
+          docker build --target migrate -t portal-migrate web
+          docker images portal-migrate
+
+      - name: Migrate an empty database the way the container does
+        run: |
+          start() {
+            docker run --rm --network host -e DATABASE_URL -e RUN_MIGRATIONS_ON_START="$1" \
+              -v "$PWD/web/docker-entrypoint.sh:/docker-entrypoint.sh:ro" \
+              --user 1001 portal-migrate sh /docker-entrypoint.sh echo "app started"
+          }
+          start false | tee off.log
+          ! grep -q "Applying database migrations" off.log
+          start true | tee first.log
+          grep -q "app started" first.log
+          start true | tee second.log
+          grep -q "No pending migrations" second.log
+
   # Shared check that web PRs can use
   merge-check:
     name: Ready to Merge
