@@ -21,7 +21,7 @@ export const yearInReviewSchema = z.object({
   firstName: z.string(),
   /**
    * Their profile photo as stored: a base64 `data:` URI (older uploads), a
-   * Supabase Storage URL, or the photo from a Google sign-in.
+   * file storage URL, or the photo from a Google sign-in.
    */
   photoUrl: z.string().nullable(),
   shifts: z.object({

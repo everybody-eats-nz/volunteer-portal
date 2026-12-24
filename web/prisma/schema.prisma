@@ -891,7 +891,7 @@ model Resource {
   tags        String[]         @default([]) // Flexible tags for organization
 
   // File/URL fields
-  fileUrl  String? // Supabase storage URL for uploaded files
+  fileUrl  String? // File storage URL for uploaded files
   fileName String? // Original file name
   fileSize Int? // File size in bytes
   url      String? // External URL for links/videos
@@ -1391,7 +1391,7 @@ model Announcement {
   id        String    @id @default(cuid())
   title     String
   body      String // Markdown content
-  imageUrl  String? // Optional Supabase image URL
+  imageUrl  String? // Optional file storage URL
   createdAt DateTime  @default(now())
   expiresAt DateTime? // If set, hidden from feed after this date
   createdBy String
