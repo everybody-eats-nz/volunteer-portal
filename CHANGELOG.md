@@ -1,3 +1,9 @@
+## [0.222.13] - 2026-12-27
+
+### Changes
+- fix(deps): override domutils to 4.1.2 for two security advisories ([#1500](https://github.com/everybody-eats-nz/volunteer-portal/pull/1500)) by @malinmalliyawadu
+
+
 ## [0.222.12] - 2026-12-24
 
 ### Changes
