@@ -1,3 +1,9 @@
+## [0.222.16] - 2026-12-28
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group across 1 directory with 2 updates ([#1502](https://github.com/everybody-eats-nz/volunteer-portal/pull/1502)) by @dependabot[bot]
+
+
 ## [0.222.15] - 2026-12-28
 
 ### Changes
