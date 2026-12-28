@@ -1,3 +1,9 @@
+## [0.222.17] - 2026-12-28
+
+### Changes
+- chore(deps): bump react and react-dom to 19.3.1 in /web ([#1508](https://github.com/everybody-eats-nz/volunteer-portal/pull/1508)) by @malinmalliyawadu
+
+
 ## [0.222.16] - 2026-12-28
 
 ### Changes
