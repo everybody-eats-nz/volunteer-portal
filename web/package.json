@@ -121,7 +121,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@playwright/test": "^1.66.1",
-    "@remotion/cli": "4.0.550",
+    "@remotion/cli": "4.0.551",
     "@tailwindcss/postcss": "^4",
     "@types/bcrypt": "^6.0.0",
     "@types/canvas-confetti": "^1.9.0",
@@ -130,7 +130,7 @@
     "@types/react-dom": "19.2.5",
     "@vitest/ui": "^5.1.2",
     "babel-plugin-react-compiler": "^1.0.0",
-    "baseline-browser-mapping": "^2.11.45",
+    "baseline-browser-mapping": "^2.11.46",
     "csv-parse": "^7.0.3",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
