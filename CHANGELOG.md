@@ -1,3 +1,9 @@
+## [0.222.14] - 2026-12-28
+
+### Changes
+- fix(seo): add an image to shift event details for Google ([#1506](https://github.com/everybody-eats-nz/volunteer-portal/pull/1506)) by @malinmalliyawadu
+
+
 ## [0.222.13] - 2026-12-27
 
 ### Changes
