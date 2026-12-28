@@ -161,6 +161,8 @@ export default function Page() {
 }
 ```
 
+The schema's `image` is the shift's share card (`/shifts/[id]/opengraph-image`), so only use this builder for shifts that have a detail page. `performer` is left out on purpose: nobody performs at a volunteer shift, so the "Missing field performer" notice in Search Console is expected. It is non-critical and doesn't stop shifts appearing in search.
+
 #### Marking Pages as Non-Indexable
 
 For authenticated or private pages:

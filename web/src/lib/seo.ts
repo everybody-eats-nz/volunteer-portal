@@ -184,6 +184,10 @@ interface ShiftEventData {
 }
 
 // Event Schema for Shift (schema.org)
+//
+// Google also suggests `performer`, and Search Console lists it as a
+// non-critical gap. It is left out on purpose: nobody performs at a volunteer
+// shift, and Google asks that markup only describe what is true of the page.
 export function buildShiftEventSchema(shift: ShiftEventData) {
   const baseUrl = getBaseUrl();
 
@@ -200,6 +204,10 @@ export function buildShiftEventSchema(shift: ShiftEventData) {
     endDate: shift.endDate.toISOString(),
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    // The shift's own share card (shifts/[id]/opengraph-image.tsx): its name,
+    // date and venue over an Everybody Eats photo. Drawn from files in the
+    // repo, so it doesn't depend on where uploads are stored.
+    image: `${baseUrl}/shifts/${shift.id}/opengraph-image`,
     ...(locationAddress && {
       location: {
         "@type": "Place",
