@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { uploadFile, validateFileType, MAX_FILE_SIZE } from "@/lib/storage";
 
-// POST /api/admin/resources/upload - Upload file to Supabase storage
+// POST /api/admin/resources/upload - Upload file to storage
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   const role = session?.user?.role;
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Upload to Supabase
+    // Upload to storage
     const { url, path } = await uploadFile(file, "resources");
 
     return NextResponse.json({

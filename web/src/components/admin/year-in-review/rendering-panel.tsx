@@ -611,8 +611,8 @@ function StorageNote({ overview }: { readonly overview: ServedOverview }) {
           : `${plural(storage.files, "video is", "videos are")} stored, using about ${describeBytes(used)}.`}{" "}
         {people > 0 &&
           `At about ${describeBytes(each)} each, all ${count(people)} for ${year} would take about ${describeBytes(people * each)}.`}{" "}
-        They&apos;re kept in the private year-in-review bucket in Supabase
-        Storage, one per person, and a video made again replaces the last.
+        They&apos;re kept in private file storage, one per person, and a video
+        made again replaces the last.
       </p>
     </div>
   );

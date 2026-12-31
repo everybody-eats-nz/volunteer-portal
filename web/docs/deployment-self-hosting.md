@@ -1,8 +1,10 @@
 # Self-Hosting Deployment (Coolify on Vultr)
 
 Runbook for running the volunteer portal (`web/`) on a self-hosted Vultr VPS
-with Coolify, replacing Vercel. The database stays on Supabase (Sydney) and
-file storage stays on Supabase Storage — only the Next.js app moves.
+with Coolify, replacing Vercel. This covers the Next.js app, with the database
+and file storage on Supabase (Sydney). Moving those too, the database onto this
+server and files to Cloudflare R2, is its own runbook:
+[Moving off Supabase](./move-off-supabase.md).
 
 ## Architecture
 
@@ -22,8 +24,10 @@ Cloudflare (proxy, Auckland PoP) ── DNS ──→ Vultr Sydney VPS
 Why the image is built in CI and not from source on the box: `next build`
 requires a reachable, migrated, seeded Postgres (partial prerendering queries
 it at build time). CI provides that with a service container; the runtime
-image (`web/Dockerfile`) only packages the `.next/standalone` output and is
-lean (no Prisma CLI, no build toolchain).
+image (`web/Dockerfile`) only packages the `.next/standalone` output, plus the
+Prisma CLI and migration files. The container applies migrations itself only
+when `RUN_MIGRATIONS_ON_START=true` (`web/docker-entrypoint.sh`), for a database
+GitHub Actions can't reach.
 
 ---
 
@@ -50,12 +54,13 @@ The build inlines `NEXT_PUBLIC_*` and uploads PostHog sourcemaps, so those are
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
+| `NEXT_PUBLIC_STORAGE_URL` | Public address of the R2 bucket (leave out while files are on Supabase) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key |
 
 **Repository → Secrets:**
 | Secret | Value | Purpose |
 |---|---|---|
-| `PROD_DIRECT_URL` | Supabase DIRECT_URL (port 5432) | `prisma migrate deploy` on each deploy |
+| `PROD_DIRECT_URL` | Supabase DIRECT_URL (port 5432) | `prisma migrate deploy` on each deploy. Skipped when unset |
 | `COOLIFY_WEBHOOK_URL` | Coolify app deploy webhook URL | trigger deploy after image push |
 | `COOLIFY_WEBHOOK_TOKEN` | Coolify webhook token | auth for the webhook |
 | `POSTHOG_PERSONAL_API_KEY` | PostHog personal API key | sourcemap upload (optional) |

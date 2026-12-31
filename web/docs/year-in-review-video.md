@@ -163,9 +163,10 @@ wait on a render: Cloudflare cuts requests off at 100 seconds.
   once its row has gone 2 minutes without the renderer's heartbeat: shortly
   after the server boots in production, otherwise the next time anyone asks
   or polls.
-- **Storage:** a private Supabase bucket, `year-in-review` (created on first
-  upload). Files are served only through `/api/year-in-review/video/file`, to
-  the owner or a manager. Without Supabase (local dev, CI) they go to
+- **Storage:** a private bucket, `year-in-review`: its own Supabase bucket
+  (created on first upload), or a folder in the private R2 bucket, depending on
+  `STORAGE_PROVIDER`. Files are served only through `/api/year-in-review/video/file`, to
+  the owner or a manager. With no storage set up (local dev, CI) they go to
   `$YEAR_IN_REVIEW_VIDEO_DIR` or the OS temp dir.
 - **Access:** session or the app's bearer token. Managers may pass `?userId=`
   and `?year=` for anyone's video (`lib/year-in-review-access.server.ts`).

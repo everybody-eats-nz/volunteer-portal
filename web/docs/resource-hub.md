@@ -30,6 +30,10 @@ The Resource Hub allows administrators to upload and manage documents (PDFs, ima
 
 ## Supabase Setup
 
+Files can live on Supabase (the default) or Cloudflare R2, chosen by
+`STORAGE_PROVIDER`; the code for both is `/src/lib/object-store.server.ts`. This
+section is for Supabase. For R2, see [Moving off Supabase](./move-off-supabase.md).
+
 ### 1. Create Storage Bucket
 
 1. Go to your Supabase project dashboard
@@ -532,7 +536,7 @@ Potential features to add:
 ### "Row-level security policy violation"
 
 **Problem**: Using anon key instead of service role for uploads
-**Solution**: Verify `uploadFile()` in `/src/lib/storage.ts` uses `getSupabaseAdmin()` not regular `supabase` client
+**Solution**: Verify `/src/lib/object-store.server.ts` uses `getSupabaseAdmin()` not the regular `supabase` client
 
 ### Filters Not Working
 

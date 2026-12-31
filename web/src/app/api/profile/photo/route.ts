@@ -25,7 +25,7 @@ export async function GET() {
 /**
  * POST /api/profile/photo
  *
- * Upload a profile photo to Supabase Storage and save the URL.
+ * Upload a profile photo to file storage and save the URL.
  * Accepts multipart/form-data with a "photo" field.
  */
 export async function POST(request: Request) {
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Delete old photo from storage if it's a Supabase URL (not base64)
+    // Delete old photo from storage if it's one of our files (not base64)
     const currentUser = await prisma.user.findUnique({
       where: { email: session.user.email },
       select: { profilePhotoUrl: true },

@@ -11,13 +11,13 @@ import { getBaseUrl } from "@/lib/utils";
  *
  * Payloads therefore carry a URL to the photo instead, served by
  * `/api/photos/[userId]/[hash]` as an immutable image. The app's image cache
- * then downloads each photo once. Hosted URLs (Supabase uploads, OAuth
+ * then downloads each photo once. Hosted URLs (uploads in our file storage, OAuth
  * avatars) pass through untouched.
  *
  * The hash is of the stored photo itself, so the URL changes whenever the
  * photo does (old URLs stop resolving rather than serving a stale face), and
  * it can't be guessed from a user id: only someone who was sent the URL can
- * fetch the photo, the same model as a Supabase public URL.
+ * fetch the photo, the same model as the public URL of an upload.
  */
 
 const DATA_URI = /^data:(image\/[a-z0-9.+-]+);base64,/i;

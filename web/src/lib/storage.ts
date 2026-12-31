@@ -1,4 +1,4 @@
-import { supabase, getSupabaseAdmin } from "./supabase";
+import { getObjectStore } from "./object-store.server";
 import {
   ALLOWED_FILE_TYPES,
   MAX_FILE_SIZE,
@@ -10,7 +10,6 @@ export {
   MAX_FILE_SIZE,
   getFileExtension,
   formatFileSize,
-  extractFilePathFromUrl,
 } from "./storage-utils";
 
 export const STORAGE_BUCKET = "resource-hub";
@@ -36,7 +35,7 @@ export const VAN_PHOTO_FOLDER = "van-photos";
 export const MAX_VEHICLE_PHOTO_SIZE = 4 * 1024 * 1024;
 
 /**
- * Upload a file to Supabase storage (uses service role for admin uploads)
+ * Upload a file to whichever storage the portal is using, and get its public URL
  */
 export async function uploadFile(
   file: File,
@@ -56,7 +55,7 @@ export async function uploadFile(
   const fileExtension = getFileExtension(file.name);
   const baseName = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
 
-  // Sanitize base name more strictly for Supabase compatibility
+  // Sanitize base name strictly: these names end up in URLs and storage keys
   // - Replace all non-alphanumeric characters (except hyphens/underscores) with underscores
   // - Remove multiple consecutive underscores/hyphens
   // - Remove leading/trailing underscores/hyphens
@@ -80,44 +79,34 @@ export async function uploadFile(
 
   const filePath = `${folder}/${timestamp}-${randomString}-${sanitizedFileName}`;
 
-  // Use admin client for uploads (bypasses RLS policies)
-  const admin = getSupabaseAdmin();
+  const store = getObjectStore();
 
-  // Upload to Supabase
-  const { data, error } = await admin.storage
-    .from(bucket)
-    .upload(filePath, file, {
-      cacheControl: "3600",
-      upsert: false,
+  try {
+    await store.upload(bucket, filePath, file, {
+      contentType: file.type,
+      maxAge: 3600,
     });
-
-  if (error) {
-    console.error("Supabase upload error:", error);
-    throw new Error(`Failed to upload file: ${error.message}`);
+  } catch (error) {
+    console.error("File upload error:", error);
+    throw new Error(
+      `Failed to upload file: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 
-  // Get public URL (can use regular client for this)
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from(bucket).getPublicUrl(data.path);
-
-  return {
-    url: publicUrl,
-    path: data.path,
-  };
+  return { url: store.publicUrl(bucket, filePath), path: filePath };
 }
 
 /**
- * Delete a file from Supabase storage (admin only)
+ * Delete a file from storage (admin only). Fine if it's already gone.
  */
 export async function deleteFile(filePath: string, bucket: string = STORAGE_BUCKET): Promise<void> {
-  const admin = getSupabaseAdmin();
-
-  const { error } = await admin.storage.from(bucket).remove([filePath]);
-
-  if (error) {
-    console.error("Supabase delete error:", error);
-    throw new Error(`Failed to delete file: ${error.message}`);
+  try {
+    await getObjectStore().remove(bucket, filePath);
+  } catch (error) {
+    console.error("File delete error:", error);
+    throw new Error(
+      `Failed to delete file: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 }
 

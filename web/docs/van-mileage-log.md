@@ -379,6 +379,8 @@ one of those instead of hand-rolling the join.
 Odometer photos need a bucket named **`van-odometer`**, created once in the
 Supabase dashboard (Storage → New bucket), set to **Public** for read access.
 This mirrors the `resource-hub` setup in [resource-hub.md](./resource-hub.md).
+With `STORAGE_PROVIDER=r2` there is nothing to create: the photos go in a
+`van-odometer/` folder of the public R2 bucket.
 
 It is deliberately its own bucket rather than sharing `profile-photos`: these
 are evidence behind a funding report with a retention life of their own, and

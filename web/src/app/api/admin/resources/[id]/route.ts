@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { z } from "zod";
-// storage is lazy-imported in DELETE to avoid crashing when Supabase env vars are missing
+import { deleteFile, STORAGE_BUCKET } from "@/lib/storage";
+import { extractOwnBucketPath } from "@/lib/storage-utils";
 
 const updateResourceSchema = z.object({
   title: z.string().min(1, "Title is required").optional(),
@@ -156,11 +157,10 @@ export async function DELETE(
       return NextResponse.json({ error: "Resource not found" }, { status: 404 });
     }
 
-    // Delete file from Supabase if it exists
+    // Delete file from storage if it exists
     if (resource.fileUrl) {
       try {
-        const { deleteFile, extractFilePathFromUrl } = await import("@/lib/storage");
-        const filePath = extractFilePathFromUrl(resource.fileUrl);
+        const filePath = extractOwnBucketPath(resource.fileUrl, STORAGE_BUCKET);
         if (filePath) {
           await deleteFile(filePath);
         }

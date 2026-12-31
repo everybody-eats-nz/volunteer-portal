@@ -1,11 +1,10 @@
-import { vi, describe, it, expect, beforeEach } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 vi.mock("@/lib/auth-options", () => ({ authOptions: {} }));
 vi.mock("@/lib/storage", () => ({
   deleteFile: vi.fn(),
-  extractFilePathFromUrl: vi.fn(),
-  STORAGE_BUCKET: "test",
+  STORAGE_BUCKET: "resource-hub",
 }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -19,12 +18,14 @@ vi.mock("@/lib/prisma", () => ({
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/prisma";
-import { PATCH } from "./route";
+import { deleteFile } from "@/lib/storage";
+import { DELETE, PATCH } from "./route";
 
 const mockSession = getServerSession as ReturnType<typeof vi.fn>;
 const mockAnnouncement = prisma.announcement as unknown as {
   findUnique: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
+  delete: ReturnType<typeof vi.fn>;
 };
 
 function patch(body: unknown, id = "ann-1") {
@@ -93,5 +94,51 @@ describe("PATCH /api/admin/announcements/[id]", () => {
     });
     const res = await patch({ category: "SHIFT_RELATED" });
     expect(res.status).toBe(200);
+  });
+});
+
+describe("DELETE /api/admin/announcements/[id]", () => {
+  const SUPABASE = "https://project.supabase.co";
+  const FILES = "https://files.example.org";
+  const mockDeleteFile = deleteFile as ReturnType<typeof vi.fn>;
+
+  const remove = () =>
+    DELETE(
+      new Request("http://localhost/api/admin/announcements/ann-1", {
+        method: "DELETE",
+      }),
+      { params: Promise.resolve({ id: "ann-1" }) }
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", SUPABASE);
+    vi.stubEnv("NEXT_PUBLIC_STORAGE_URL", FILES);
+    mockSession.mockResolvedValue({ user: { role: "ADMIN" } });
+    mockDeleteFile.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    `${SUPABASE}/storage/v1/object/public/resource-hub/announcements/a.jpg`,
+    `${FILES}/resource-hub/announcements/a.jpg`,
+  ])("deletes the image behind %s", async (imageUrl) => {
+    mockAnnouncement.findUnique.mockResolvedValue({ id: "ann-1", imageUrl });
+    expect((await remove()).status).toBe(200);
+    expect(mockDeleteFile).toHaveBeenCalledWith(
+      "announcements/a.jpg",
+      "resource-hub"
+    );
+  });
+
+  it("leaves storage alone for an image hosted elsewhere", async () => {
+    mockAnnouncement.findUnique.mockResolvedValue({
+      id: "ann-1",
+      imageUrl: "https://elsewhere.example/resource-hub/announcements/a.jpg",
+    });
+    expect((await remove()).status).toBe(200);
+    expect(mockDeleteFile).not.toHaveBeenCalled();
+    expect(mockAnnouncement.delete).toHaveBeenCalled();
   });
 });

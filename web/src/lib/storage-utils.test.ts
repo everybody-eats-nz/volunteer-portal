@@ -70,4 +70,46 @@ describe("extractOwnBucketPath", () => {
       "uploads/a..b.jpg",
     );
   });
+
+  describe("once files are on R2", () => {
+    const FILES = "https://files.example.org";
+
+    it("recognises a URL on the new address", () => {
+      expect(
+        extractOwnBucketPath(
+          `${FILES}/${BUCKET}/uploads/my%20photo.jpg`,
+          BUCKET,
+          undefined,
+          FILES,
+        ),
+      ).toBe("uploads/my photo.jpg");
+    });
+
+    it("still recognises a row that has its old Supabase URL", () => {
+      expect(
+        extractOwnBucketPath(own("uploads/a.jpg"), BUCKET, SUPABASE, FILES),
+      ).toBe("uploads/a.jpg");
+    });
+
+    it.each([
+      ["another host", `https://evil.example/${BUCKET}/uploads/a.jpg`],
+      ["another bucket", `${FILES}/resource-hub/resources/a.pdf`],
+      ["dot segments", `${FILES}/${BUCKET}/../resource-hub/a.pdf`],
+      ["encoded dot segments", `${FILES}/${BUCKET}/%2e%2e/resource-hub/a.pdf`],
+      ["the bucket root", `${FILES}/${BUCKET}/`],
+    ])("returns null for %s", (_label, url) => {
+      expect(extractOwnBucketPath(url, BUCKET, SUPABASE, FILES)).toBeNull();
+    });
+
+    it("accepts a setting that ends in a slash", () => {
+      expect(
+        extractOwnBucketPath(
+          `${FILES}/${BUCKET}/uploads/a.jpg`,
+          BUCKET,
+          undefined,
+          `${FILES}/`,
+        ),
+      ).toBe("uploads/a.jpg");
+    });
+  });
 });

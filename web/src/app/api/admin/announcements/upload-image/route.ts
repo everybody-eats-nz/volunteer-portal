@@ -9,7 +9,7 @@ const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 /**
  * POST /api/admin/announcements/upload-image
  *
- * Uploads an announcement image to Supabase Storage.
+ * Uploads an announcement image to file storage.
  * Returns { url: string }.
  */
 export async function POST(request: Request) {

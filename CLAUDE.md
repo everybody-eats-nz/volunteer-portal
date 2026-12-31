@@ -186,7 +186,7 @@ Both apps use the same brand fonts and colors:
 - **Zod v4** for validation schemas
 - **React Hook Form** + `@hookform/resolvers` for forms
 - **date-fns v4** with `@date-fns/tz` for timezone-aware date handling
-- **Supabase** for file storage (profile photos)
+- **Supabase** or **Cloudflare R2** for file storage (`STORAGE_PROVIDER`)
 - **PostHog** for analytics
 - **Campaign Monitor** for transactional emails
 - **Vitest v4** for unit testing, **Playwright** for e2e
@@ -265,7 +265,7 @@ Transactional emails via Campaign Monitor (`src/lib/services/campaign-monitor.ts
 
 ### File Storage
 
-Profile photos and uploads stored in Supabase Storage. Client in `src/lib/supabase.ts`, utilities in `src/lib/storage.ts` and `src/lib/storage-utils.ts`.
+Uploads live in Supabase Storage or Cloudflare R2, chosen at runtime by `STORAGE_PROVIDER` (default `supabase`). Both sit behind `getObjectStore()` in `src/lib/object-store.server.ts`; use that or the helpers in `src/lib/storage.ts`, never a storage client directly. Before deleting a file named by a saved URL, resolve it with `extractOwnBucketPath` (`src/lib/storage-utils.ts`), which accepts both addresses.
 
 ### Animation System
 
@@ -382,7 +382,9 @@ Copy `web/.env.example` to `web/.env` for local development (or use `npm run loc
 
 - **OAuth**: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_CLIENT_SECRET`
 - **PostHog Analytics**: `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
+- **File storage**: `STORAGE_PROVIDER` (`supabase` or `r2`)
 - **Supabase Storage**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+- **R2 Storage**: `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_PRIVATE_BUCKET`, and `NEXT_PUBLIC_STORAGE_URL` (build time)
 - **Campaign Monitor**: `CAMPAIGN_MONITOR_API_KEY`, plus one template ID per automated email (all listed in `web/.env.example` and at `/admin/emails`). `CAMPAIGN_MONITOR_APP_URL` overrides the account address used for the "Open" links on that page
 
 ### Mobile (`mobile/`):
@@ -419,5 +421,6 @@ See `web/docs/` for comprehensive guides:
 - **[Authentication & Authorization](web/docs/authentication-authorization.md)** — Auth system details
 - **[Profile Images](web/docs/profile-images.md)** — Image upload and storage
 - **[Resource Hub](web/docs/resource-hub.md)** — Resource system documentation
+- **[Moving off Supabase](web/docs/move-off-supabase.md)** - Runbook for the database onto the Coolify server and files to R2, with rollback
 - **[Van Mileage Log](web/docs/van-mileage-log.md)** — Van trip logging, QR stickers, driver approval, exceptions
 - **[Everybody Eats, Served video](web/docs/year-in-review-video.md)** - Remotion "Wrapped" video per volunteer, Instagram-sized: admin page (release, batched rendering, everyone's video), web page, mobile WebView, MP4 rendered server-side in the web container
