@@ -158,7 +158,10 @@ test.describe("Mobile Navigation", () => {
 
       // Admin can navigate using dashboard buttons on mobile
       await page.getByTestId("dashboard-manage-users-button").click();
-      await expect(page).toHaveURL("/admin/users");
+      // waitForURL, not toHaveURL: CI runs against `next dev`, where the
+      // shard's first visit to /admin/users compiles on demand and the soft
+      // navigation can outlast the 5s expect timeout.
+      await page.waitForURL("/admin/users");
 
       // Admin sidebar toggle should still be visible on other admin pages
       await expect(page.getByTestId("admin-sidebar-toggle")).toBeVisible();

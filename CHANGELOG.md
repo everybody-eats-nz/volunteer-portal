@@ -1,3 +1,33 @@
+## [0.222.17] - 2026-12-28
+
+### Changes
+- chore(deps): bump react and react-dom to 19.3.1 in /web ([#1508](https://github.com/everybody-eats-nz/volunteer-portal/pull/1508)) by @malinmalliyawadu
+
+
+## [0.222.16] - 2026-12-28
+
+### Changes
+- chore(deps-dev): bump the development-dependencies group across 1 directory with 2 updates ([#1502](https://github.com/everybody-eats-nz/volunteer-portal/pull/1502)) by @dependabot[bot]
+
+
+## [0.222.15] - 2026-12-28
+
+### Changes
+- chore(deps): bump the production-dependencies group across 1 directory with 12 updates ([#1503](https://github.com/everybody-eats-nz/volunteer-portal/pull/1503)) by @dependabot[bot]
+
+
+## [0.222.14] - 2026-12-28
+
+### Changes
+- fix(seo): add an image to shift event details for Google ([#1506](https://github.com/everybody-eats-nz/volunteer-portal/pull/1506)) by @malinmalliyawadu
+
+
+## [0.222.13] - 2026-12-27
+
+### Changes
+- fix(deps): override domutils to 4.1.2 for two security advisories ([#1500](https://github.com/everybody-eats-nz/volunteer-portal/pull/1500)) by @malinmalliyawadu
+
+
 ## [0.222.12] - 2026-12-24
 
 ### Changes
